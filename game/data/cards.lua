@@ -973,7 +973,7 @@ local list = {
         flavor="Me has encontrado. Úsame con cariño."},
     -- BLACKCARD · Tsukiko (súcubo yandere y tahúr): enamora como Milo y, además, envenena (Envenenada: -1 de vida cada turno hasta
     -- morir). Te la da ella al empezar a jugar (ui/tsukiko.lua). Solo en el juego normal. Ilustración: art/blackcard/s4_tsukiko/.
-    {id="s4_tsukiko", name="Tsukiko", type="unit", cost=4, atk=2, hp=3, kw={seduce=true, venom=true}, rar=3, black=true, suit=1, index=0,
+    {id="s4_tsukiko", name="Tsukiko", type="unit", cost=3, atk=3, hp=4, kw={seduce=true, venom=true, haste=true}, rar=3, black=true, suit=1, index=0,
         artOf="s1_7", offlineOnly=true, packRepeat=true, terms={"enamored", "poisoned"},
         -- marco «negro amatista»: negro con tinte violeta y filo lavanda (ui/cardview.lua, frameColors)
         frame={tint={.28, .23, .52}, dark={.03, .02, .05}, edge={.69, .66, .93}},

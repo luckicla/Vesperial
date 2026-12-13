@@ -630,8 +630,29 @@ function S.openCardView(app, id, ox, oy, ow, readonly)
             end
             T.text(C.typeName(id) .. (card.black and "" or (" · " .. C.rarities[card.rarity].name)) .. (readonly and "" or (" · En tu mazo " .. used .. " de " .. avail)),
                 0, ty, "ui", 16, T.muted, T.W, "center")
-            local endY = V.keywordHelp(id, CX - 270, ty + 30, 540, nil, 628)
-            if endY == ty + 30 and card.flavor and card.flavor ~= "" then
+            -- explicaciones por páginas: si no caben todas, flechas para pasar a las siguientes
+            S.cvPages = S.cvPages or {}
+            if S.cvPages.id ~= id then S.cvPages = {id = id, start = 1, starts = {1}} end
+            local pg = S.cvPages
+            local endY, last, total = V.keywordHelp(id, CX - 270, ty + 30, 540, nil, 600, pg.start)
+            last, total = last or 0, total or 0
+            local hasPrev, hasNext = #pg.starts > 1, last < total and last >= pg.start
+            if (hasPrev or hasNext) and e >= 1 then
+                local ay = 612
+                local nPages = math.max(#pg.starts + (hasNext and 1 or 0), #pg.starts)
+                T.text(#pg.starts .. " / " .. nPages .. (hasNext and "+" or ""), CX - 60, ay + 2, "ui", 15, T.muted, 120, "center")
+                if hasPrev then
+                    T.button(app, "cv_prev", "<", CX - 120, ay - 4, 44, 30, function()
+                        table.remove(pg.starts); pg.start = pg.starts[#pg.starts]; app:play("flip")
+                    end, {style="ghost", size=16})
+                end
+                if hasNext then
+                    T.button(app, "cv_next", ">", CX + 76, ay - 4, 44, 30, function()
+                        pg.start = last + 1; pg.starts[#pg.starts + 1] = pg.start; app:play("flip")
+                    end, {style="ghost", size=16})
+                end
+            end
+            if endY == ty + 30 and pg.start == 1 and card.flavor and card.flavor ~= "" then
                 T.text(card.flavor, CX - 270, ty + 34, "italic", 16, T.muted, 540, "center")
             end
             if readonly then

@@ -80,6 +80,14 @@ local function frameAt(name, t, k)
     if k then return f[math.max(1, math.min(#f, math.floor(k * #f) + 1))] end
     return f[math.floor(t * M.FPS) % #f + 1]
 end
+-- Una sola pasada: nil cuando ya terminó (o si aún no ha empezado)
+local function frameOnce(name, t)
+    local f = frames(name)
+    if not f or t < 0 then return nil end
+    local i = math.floor(t * M.FPS) + 1
+    if i > #f then return nil end
+    return f[i]
+end
 
 local function mem(app)
     app.data.tsukiko = type(app.data.tsukiko) == "table" and app.data.tsukiko or {}
@@ -119,31 +127,30 @@ M.BOX_IMG, M.BTN_IMG, M.CORNER = nil, nil, 96
 -- Cuadro de diálogo de Tsukiko: con art/ui/tsukiko/caja_dialogo.png si existe (en 9 trozos); si no, dibujado: granate, borde
 -- morado doble, espinas en las esquinas y candado de corazón arriba.
 local function box(app, x, y, w, h, a)
-    local im = M.BOX_IMG and load(M.BOX_IMG)
-    if im then nine(im, x - 14, y - 14, w + 28, h + 28, M.CORNER, a); return end
-    T.rrect(x + 5, y + 7, w, h, 6, {0, 0, 0}, .45 * a)
-    T.rrect(x, y, w, h, 6, BOX, .96 * a)
-    -- corazones muy suaves de fondo (art/patrones/corazones.png, patrón de Kenney que se repite), bajando despacio
-    local pat = load("art/patrones/corazones.png")
-    if pat then
-        if not M.patQ then pcall(function() pat:setWrap("repeat", "repeat") end); M.patQ = g.newQuad(0, 0, 1, 1, pat:getDimensions()) end
-        local sc = .35
-        local off = motionOn(app) and (app.t * 12) % (pat:getHeight() * sc) or 0
-        M.patQ:setViewport(0, -off / sc, (w - 16) / sc, (h - 16) / sc, pat:getDimensions())
-        local mode = g.getBlendMode()
-        g.setBlendMode("add")
-        T.color({1, .35, .65}, .07 * a)
-        g.draw(pat, M.patQ, x + 8, y + 8, 0, sc, sc)
-        g.setBlendMode(mode)
-    end
-    g.setLineWidth(3); T.rrect(x, y, w, h, 6, EDGE, a, "line")
-    g.setLineWidth(1); T.rrect(x + 6, y + 6, w - 12, h - 12, 4, {.95, .45, .70}, .55 * a, "line")
-    -- candado de corazón en el centro de arriba (latiendo)
-    local beat = motionOn(app) and (1 + .12 * math.max(0, math.sin(app.t * 5)) ^ 4) or 1
-    local hx, hy = x + w / 2, y
-    T.color({.10, .02, .06}, a); g.rectangle("fill", hx - 9, hy - 4, 18, 14, 3, 3)
-    g.setLineWidth(3); T.color(EDGE, a); g.arc("line", "open", hx, hy - 4, 7, math.pi, 2 * math.pi); g.setLineWidth(1)
-    T.icon("heart", hx, hy + 3, 9 * beat, {1, .32, .62}, a)
+    -- sombra suave
+    for i = 3, 1, -1 do T.rrect(x - i * 3 + 4, y - i * 3 + 8, w + i * 6, h + i * 6, 16 + i * 3, {0, 0, 0}, .10 * a) end
+    -- panel: ciruela muy oscura, casi opaca (se lee sobre cualquier cosa)
+    T.rrect(x, y, w, h, 14, {.075, .025, .07}, .97 * a)
+    -- degradado suave de arriba (un poco más claro) hecho con bandas
+    for i = 0, 5 do T.rrect(x + 2, y + 2 + i * 6, w - 4, h * .5 - i * 6, 12, {.25, .08, .22}, .025 * a) end
+    -- filo: amatista y una línea fina rosada por dentro
+    g.setLineWidth(2); T.rrect(x, y, w, h, 14, {.62, .32, .86}, .95 * a, "line")
+    g.setLineWidth(1); T.rrect(x + 5, y + 5, w - 10, h - 10, 10, {1, .55, .82}, .28 * a, "line")
+    -- adorno: un corazón pequeño en cada esquina de abajo
+    T.icon("heart", x + 16, y + h - 15, 5, {1, .4, .7}, .55 * a)
+    T.icon("heart", x + w - 16, y + h - 15, 5, {1, .4, .7}, .55 * a)
+end
+-- Placa con su nombre, encima del borde del cuadro (a la izquierda)
+local function namePlate(x, y, a)
+    local name = "Tsukiko"
+    local tw = T.width(name, "serif", 22)
+    local w, h = tw + 44, 34
+    local beat = 1
+    T.rrect(x + 3, y + 5, w, h, 17, {0, 0, 0}, .35 * a)
+    T.rrect(x, y, w, h, 17, {.36, .10, .40}, a)
+    g.setLineWidth(2); T.rrect(x, y, w, h, 17, {.85, .55, 1}, .9 * a, "line"); g.setLineWidth(1)
+    T.icon("heart", x + 15, y + h / 2, 5 * beat, {1, .55, .8}, a)
+    T.text(name, x + 26, y + (h - T.font("serif", 22):getHeight()) / 2 - 1, "serif", 22, {1, .92, .98}, tw + 10, "left", a)
 end
 
 -- Botón de respuesta de Tsukiko (art/ui/tsukiko/boton_respuesta.png en 9 trozos, o dibujado), con hover que late.
@@ -153,11 +160,12 @@ local function answer(app, id, label, x, y, w, h, a, fn)
     local grow = over and 3 or 0
     if im then nine(im, x - grow, y - grow, w + 2 * grow, h + 2 * grow, 40, a)
     else
-        T.rrect(x - grow, y - grow, w + 2 * grow, h + 2 * grow, 6, over and {.30, .06, .18} or BOX, .95 * a)
-        g.setLineWidth(2); T.rrect(x - grow, y - grow, w + 2 * grow, h + 2 * grow, 6, over and {1, .45, .75} or EDGE, a, "line"); g.setLineWidth(1)
+        T.rrect(x - grow + 3, y - grow + 5, w + 2 * grow, h + 2 * grow, 12, {0, 0, 0}, .3 * a)
+        T.rrect(x - grow, y - grow, w + 2 * grow, h + 2 * grow, 12, over and {.30, .08, .30} or {.10, .03, .09}, .97 * a)
+        g.setLineWidth(2); T.rrect(x - grow, y - grow, w + 2 * grow, h + 2 * grow, 12, over and {1, .6, .9} or {.62, .32, .86}, a, "line"); g.setLineWidth(1)
         if over then T.icon("heart", x + 18, y + h / 2, 7, {1, .32, .62}, a) end
     end
-    T.text(label, x + 34, y + h / 2 - 11, "serifR", 18, over and {1, 1, 1} or INK, w - 48, "left", a)
+    T.shadowText(label, x + 34, y + h / 2 - 11, "serifR", 18, over and {1, 1, 1} or INK, w - 48, "left", a)
     T.hit(app, x, y, w, h, fn, id)
 end
 
@@ -166,10 +174,28 @@ M.INTRO_V = 3
 
 function M.start(app)
     if app.modal then return false end
+    -- presentación nueva: se le quita la carta (y sus foils, y del mazo) justo ahora, para que te la vuelva a dar ella
+    if mem(app).reset ~= M.INTRO_V then
+        mem(app).reset = M.INTRO_V
+        local d = app.data
+        if d.collection then d.collection[M.CARD] = nil end
+        if type(d.foils) == "table" then d.foils[M.CARD] = nil end
+        if type(d.foilStyles) == "table" then d.foilStyles[M.CARD] = nil end
+        if type(d.foilShow) == "table" then d.foilShow[M.CARD] = nil end
+        if type(d.mazo) == "table" then
+            local keep = {}
+            for _, id in ipairs(d.mazo) do if id ~= M.CARD then keep[#keep + 1] = id end end
+            d.mazo = keep
+        end
+        pcall(function() app:save() end)
+    end
+
     local st = {i = 1, tt = app.t, t0 = app.t}
     local m = {tsukiko = true}
     local function close()
         mem(app).intro = M.INTRO_V
+        local col = app.data.collection
+        if col and (col[M.CARD] or 0) == 0 then col[M.CARD] = 1 end
         pcall(function() app:save() end)
         if app.modal == m then app.modal = nil end
     end
@@ -207,7 +233,7 @@ function M.start(app)
         local k = kin * (1 - kout)
         local L = st.reply or M.LINES[st.i]
         -- velo suave para que se lea (sin tapar del todo el menú: Milo tiene que verse en el título)
-        T.fill({.05, 0, .04}, .35 * k)
+        T.fill({.04, 0, .03}, .5 * k)   -- (más oscuro detrás: el cuadro se lee mejor)
         -- retrato asomando por la esquina, con respiración
         local face = L.face
         -- animación que toca: entrar / salir por la esquina > dar la carta > hablando > la de la frase > respirar;
@@ -215,12 +241,16 @@ function M.start(app)
         local im
         local typing0 = (now - st.tt) * 40 < (utf8 and utf8.len(L.t) or #L.t)
         if kin < 1 then im = frameAt("entra", now, kin)
-        elseif st.leave then im = frameAt("sale", now, kout) or frameAt("despide", now - st.leave)
+        elseif st.leave then im = frameAt("sale", now, kout) or frameOnce("despide", now - st.leave)
         elseif st.gift then im = frameAt("carta", now, math.min(1, (now - st.gift) / .8)) end
         -- (sin animación de boca al hablar: quedaba rara; mientras escribe se queda con su expresión y respira)
         if typing0 then im = nil end
         if not im and motion and (now * 1.3) % 4 < .2 then im = frameAt("parpadea", now, ((now * 1.3) % 4) / .2) end
-        if not im and not typing0 then im = (motion and frameAt(L.anim or "respira", now - st.tt)) or (motion and frameAt("respira", now)) or nil end
+        -- su animación de la frase, UNA vez, al terminar de escribirla; luego quieta con su expresión
+        if not im and not typing0 and motion and L.anim then
+            local typedEnd = st.tt + (utf8.len(L.t) or #L.t) / 40
+            im = frameOnce(L.anim, now - typedEnd)
+        end
         im = im or portrait(face)
         local px, py = T.X1 - 40 + (1 - k) * 420, T.Y1 + 10
         local breath = motion and (1 + .012 * math.sin(now * 2)) or 1
@@ -272,7 +302,7 @@ function M.start(app)
         -- cuadro de diálogo (a la izquierda del retrato) con su letra
         local bw, pad = 600, 26
         local nl, lh = T.lines(L.t, "serifR", 20, bw - 2 * pad)
-        local bh = pad + 30 + nl * lh + 34 + pad * .5        -- nombre + texto + fila de «clic para seguir»
+        local bh = pad + 16 + nl * lh + 34 + pad * .5        -- texto (el nombre va en su placa) + fila de «clic para seguir»
         local bx = math.min(T.X0 + 70, px - 360 - bw) - (1 - k) * 60
         bx = math.max(T.X0 + 20, bx)
         local by = T.Y1 - bh - 44
@@ -281,10 +311,7 @@ function M.start(app)
         local bsc = 1 + .035 * math.sin(popK * math.pi)
         g.push(); g.translate(bx + bw / 2, by + bh / 2); g.scale(bsc, bsc); g.translate(-bx - bw / 2, -by - bh / 2)
         box(app, bx, by, bw, bh, k)
-        -- piquito hacia ella
-        T.color(BOX, .96 * k)
-        g.polygon("fill", bx + bw - 2, by + bh * .55 - 12, bx + bw + 26, by + bh * .55 + 4, bx + bw - 2, by + bh * .55 + 12)
-        T.text("Tsukiko", bx + pad, by + pad - 8, "serif", 22, M.COL, 300, "left", k)
+        namePlate(bx + 22, by - 18, k)
         local n = math.floor((now - st.tt) * 40)
         local shown = L.t
         local len = utf8 and utf8.len(L.t) or #L.t
@@ -297,7 +324,15 @@ function M.start(app)
             if L.t:sub(i, i) ~= " " and n % 2 == 0 then app:play("hover", .55 + (n * 37 % 7) / 28) end
             st.lastN = n
         end
-        T.text(shown, bx + pad, by + pad + 26, "serifR", 20, INK, bw - 2 * pad, "left", k)
+        -- con relieve: sombra oscura detrás de las letras para que se lea sobre cualquier fondo
+        do
+            local tx, ty, tw = bx + pad, by + pad + 12, bw - 2 * pad
+            T.text(shown, tx + 2, ty + 3, "serifR", 20, {0, 0, 0}, tw, "left", .55 * k)            -- sombra
+            for _, o in ipairs({{-1, 0}, {1, 0}, {0, -1}, {0, 1}, {-1, -1}, {1, 1}, {1, -1}, {-1, 1}}) do   -- contorno
+                T.text(shown, tx + o[1], ty + o[2], "serifR", 20, {.06, .01, .06}, tw, "left", .9 * k)
+            end
+            T.text(shown, tx, ty, "serifR", 20, {1, .95, .98}, tw, "left", k)
+        end
         g.pop()
         local choosing = L.o and not st.reply and not typing and kin >= 1
         if choosing then
@@ -314,7 +349,7 @@ function M.start(app)
             end
         end
         if not typing and kin >= 1 and not choosing then
-            T.text("clic para seguir", bx + bw - 200, by + bh - 30, "serifR", 15, {.85, .6, .9}, 176, "right", (.6 + .4 * math.sin(now * 5)) * k)
+            T.shadowText("clic para seguir", bx + bw - 200, by + bh - 30, "serifR", 15, {.95, .7, 1}, 176, "right", (.6 + .4 * math.sin(now * 5)) * k)
         end
         if kin >= 1 and not st.leave and not choosing then T.hit(app, T.X0, T.Y0, T.X1 - T.X0, T.Y1 - T.Y0, advance, "tsu_next") end
     end
@@ -329,21 +364,11 @@ end
 local idleSince
 function M.maybeStart(app)
     if app.mode == "online" or not app.data then return end
-    if mem(app).intro == M.INTRO_V then return end   -- (al subir M.INTRO_V vuelve a salir una vez)
-    -- presentación nueva: se le quita la carta (y sus foils, y del mazo) para que te la vuelva a dar ella
-    if mem(app).reset ~= M.INTRO_V then
-        mem(app).reset = M.INTRO_V
-        local d = app.data
-        if d.collection then d.collection[M.CARD] = nil end
-        if type(d.foils) == "table" then d.foils[M.CARD] = nil end
-        if type(d.foilStyles) == "table" then d.foilStyles[M.CARD] = nil end
-        if type(d.foilShow) == "table" then d.foilShow[M.CARD] = nil end
-        if type(d.mazo) == "table" then
-            local keep = {}
-            for _, id in ipairs(d.mazo) do if id ~= M.CARD then keep[#keep + 1] = id end end
-            d.mazo = keep
-        end
-        pcall(function() app:save() end)
+    if mem(app).intro == M.INTRO_V then
+        -- ya te la dio: si por lo que sea no está en tu álbum (se cerró la charla a medias, partida guardada vieja...), vuelve
+        local col = app.data.collection
+        if col and (col[M.CARD] or 0) == 0 then col[M.CARD] = 1; pcall(function() app:save() end) end
+        return
     end
     local o = app.data.options or {}
     if not o.milo_intro or app.modal or app.guide or app.trans then idleSince = nil; return end

@@ -1740,7 +1740,8 @@ local function drawFull(id, up, board)
         if not fullQuads[key] then fullQuads[key] = g.newQuad((iw - aw / sc) / 2, (ih - ah / sc) / 2, aw / sc, ah / sc, iw, ih) end
         local par = FX.par
         -- capas de profundidad (fondo + figura) si existen: la figura se mueve más que el fondo
-        local lf = par and not card.mod and T.image("art/fullart/capas/" .. id .. "_fondo.png")
+        -- (sin paralaje en las full art: quedaba feo; se ven quietas)
+        local lf = false and par and not card.mod and T.image("art/fullart/capas/" .. id .. "_fondo.png")
         local lg = lf and T.image("art/fullart/capas/" .. id .. "_figura.png")
         if lf and lg then
             V.smooth(lf); V.smooth(lg)
@@ -2901,6 +2902,7 @@ function V.layeredArt(id, wx, wy, ww, wh, asFull)
         if s.cerca then layer(s.cerca, wx, wy, ww, wh, tx * 2.5, ty * 2.5, 3.2) end
         return true
     end
+    if asFull then return false end   -- (las full art, sin paralaje: quedaba feo; su ilustración entera, quieta)
     if LC.w < V.LAYER_MIN_W then return false end
     local s = triSet(id)
     if not s then return false end
@@ -3925,7 +3927,8 @@ function V.poker(card, x, y, w, o)
 end
 
 -- Cuadros con la explicación de las palabras clave de una carta.
-function V.keywordHelp(id, x, y, w, extra, maxY)
+-- start: desde qué explicación empieza (páginas en el álbum). Devuelve la y final, la última que cupo y cuántas hay.
+function V.keywordHelp(id, x, y, w, extra, maxY, start)
     local card = C.byId[id]
     local items = {}
     for _, k in ipairs(C.keywordOrder) do
@@ -3961,7 +3964,9 @@ function V.keywordHelp(id, x, y, w, extra, maxY)
         if items[i].first then table.insert(items, 1, table.remove(items, i)) end
     end
     local VT = require("ui.ventana")
-    for _, it in ipairs(items) do
+    local last = (start or 1) - 1
+    for idx = start or 1, #items do
+        local it = items[idx]
         -- caja que crece con el texto: margen interior seguro del marco (V.fitBox) y título + texto dentro
         local _, pad = VT.fitBox(w, 40)
         local tw = w - 2 * pad
@@ -3985,8 +3990,9 @@ function V.keywordHelp(id, x, y, w, extra, maxY)
         T.text(it.name, tx, y + pad, "ui", nameSize, it.color or T.gold, nameW)
         T.rich(it.text, x + pad, y + pad + nameH + 3, "body", 14, T.paper, tw)
         y = y + h + 6
+        last = idx
     end
-    return y
+    return y, last, #items
 end
 
 -- Olvida las ilustraciones guardadas en memoria (al recargar los mods).

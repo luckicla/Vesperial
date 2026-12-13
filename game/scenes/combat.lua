@@ -717,6 +717,10 @@ local function onEvent(kind, d)
         X.burst(fx, LANE_X[d.lane], ROW_Y[d.side], POI, 22, 160, .8, 4)
         X.anim(fx, "nube_veneno", LANE_X[d.lane], ROW_Y[d.side], {size = 170, size1 = 230, life = .8, a = .85})
         X.smoke(fx, LANE_X[d.lane], ROW_Y[d.side], 4, {.45, .95, .35}, 70)
+        -- la primera vez: Milo explica qué es el veneno
+        if not D then
+            Gd.tip(app, "veneno", {text = "Envenenada: pierde 1 de vida al empezar cada turno de su dueño hasta morir. No se cura, ni aunque deje de estar Enamorada."})
+        end
         app:play("tsukiko_veneno")
         local ts = d.side == "p" and "e" or "p"
         if d.by == TSUKIKO then
