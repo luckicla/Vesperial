@@ -152,7 +152,7 @@ local function rollPack(app, pack, preset)
             for _, c in ipairs(C.list) do
                 -- una BlackCard que ya tienes no te vuelve a tocar
                 -- (salvo las que se regalan al empezar, como Tsukiko: esas pueden volver a tocar, y en foil sí que lucen)
-                local have = app.data.collection and (app.data.collection[c.id] or 0) > 0 and not c.packRepeat
+                local have = app.data.collection and (app.data.collection[c.id] or 0) > 0 and (pack.blackNew or not c.packRepeat)
                 if c.black and not seen[c.id] and not have and (not pack.types or pack.types[c.type]) and packOk(pack, c) then bp[#bp+1] = c.id end
             end
             if #bp > 0 then id = bp[love.math.random(#bp)]; black = true end

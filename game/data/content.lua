@@ -204,8 +204,9 @@ K.packs = {
         odds={0, 0.72, 0.2, 0.08}, guarantee=3},
     {id="arcano", name="Sobre de arcanos", price=200, count=3, art="s4_8", suit=2,
         text="3 cartas · todas Arcano",
-        -- BlackCard: 1 de cada 45 sobres trae una (por carta: 1 - (44/45)^(1/3)); en los demás sobres, 1 de cada 400 cartas
-        odds={0, 0, 0, 1}, guarantee=4, foil=.30, blackOdds = 1 - (44 / 45) ^ (1 / 3)},
+        -- BlackCard: 1 de cada 20 sobres trae una (por carta: 1 - (19/20)^(1/3)) y solo de las que te faltan (blackNew: las que
+        -- ya tienes, Tsukiko incluida, no entran); en los demás sobres, 1 de cada 400 cartas
+        odds={0, 0, 0, 1}, guarantee=4, foil=.30, blackOdds = 1 - (19 / 20) ^ (1 / 3), blackNew = true},
     {id="forja", name="Sobre de la forja", price=100, count=4, art="s1_4", suit=3,
         text="4 artefactos y equipos",
         odds={0.5, 0.39, 0.09, 0.02}, types={artifact=true, equip=true}},
