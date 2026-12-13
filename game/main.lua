@@ -436,19 +436,24 @@ function love.update(dt)
     -- Opciones > Sonido: «Tranquila» (de serie) = combate tranquilo y fuera más intensa; «Intensa» al revés
     local calmFight = (app.data and (app.data.options.battleMusic or "Tranquila") or "Tranquila") == "Tranquila"
     local OUT, FIGHT = calmFight and "run_verse" or "run_piano", calmFight and "run_piano" or "run_verse"
+    -- canción de batalla (music/batalla.ogg): la misma en tres intensidades, sin cortes al pasar de una pantalla a otra:
+    -- preparar la expedición muy apagada, el mapa y el botín algo apagada y los combates normales a tope
+    local BAT = A.tracks and A.tracks.batalla and "batalla" or nil
     if sn == "menu" or sn == "help" then music = "menu"
     elseif sn == "album" or sn == "options" or sn == "stats" then music = "menu2"
-    elseif sn == "bazaar" then music = "bazar"
-    elseif sn == "newrun" then music = OUT                  -- preparar la expedición (antes sonaba en el mapa)
-    elseif sn == "map" or sn == "reward" then music = "run_intro"   -- mapa: la que antes sonaba al preparar la expedición
-    elseif sn == "shop" then music = "run_intro"
+    elseif sn == "bazaar" then music = (A.tracks and A.tracks.tienda) and "tienda" or "bazar"   -- tienda (y abrir sobres, amortiguada)
+    elseif sn == "newrun" then
+        if BAT then music, muffle = BAT, .1 else music = OUT end
+    elseif sn == "map" or sn == "reward" then
+        if BAT then music, muffle = BAT, .35 else music = "run_intro" end
+    elseif sn == "shop" then music = (A.tracks and A.tracks.tienda) and "tienda" or "run_intro"   -- el mercader: la de la tienda
     elseif sn == "rest" then music = (A.tracks and A.tracks.hoguera) and "hoguera" or "run_breakdown"   -- hoguera: su propia canción
     elseif sn == "event" then music, muffle = OUT, true
     elseif sn == "cashout" then music, muffle = OUT, true
     elseif sn == "summary" then music = (run and run.result == "lose") and "derrota" or OUT
     elseif sn == "combat" then
         local kind = run and run.fightKind
-        music = kind == "boss" and "run_neuro" or kind == "elite" and "run_intro" or FIGHT
+        music = kind == "boss" and "run_neuro" or kind == "elite" and "run_intro" or BAT or FIGHT
         -- el jefe final usa la misma música que los demás jefes
         -- jefes de mods con «music» (boss o final): su pista, si existe en el juego
         local fid = run and run.fight and run.fight.enemyId
@@ -460,7 +465,8 @@ function love.update(dt)
         -- outcomeAt va con el reloj de batalla (view.clk a x1.5/x2/x3): se compara con ese mismo reloj
         local now = cv and cv.clk or app.t
         if run and run.fight and run.fight.outcome == "win" and cv and cv.outcomeAt and now - cv.outcomeAt > 1.4 then
-            music, muffle = "run_intro", false   -- la misma del botín y el mapa: sin cambiar dos veces de pista
+            -- la misma del botín y el mapa: sin cambiar dos veces de pista (con la de batalla, solo se apaga un poco)
+            if BAT then music, muffle = BAT, .35 else music, muffle = "run_intro", false end
         end
     elseif sn and not ({menu=1, help=1, album=1, options=1, stats=1})[sn] then
         -- escenas de Vesperal Online (duelo, relevos, todos contra todos, cooperativo, sala, Tienda...): online/music.lua

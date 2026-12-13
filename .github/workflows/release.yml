@@ -118,7 +118,7 @@ jobs:
           [ -f ~/.android/debug.keystore ] || keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 20000 -dname "CN=Android Debug,O=Android,C=US"
           cd la
           echo "org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g" >> gradle.properties
-          chmod +x gradlew && ./gradlew --no-daemon -q assembleEmbedNoRecordDebug
+          chmod +x gradlew && for i in 1 2 3; do ./gradlew --no-daemon -q assembleEmbedNoRecordDebug && break; [ "$i" = 3 ] && exit 1; echo "Reintento $i (Maven a veces responde 429)"; sleep 90; done
           cp "$(find app/build/outputs/apk -name '*.apk' | head -1)" ../Vesperal-Android.apk
 
       # Firma estable: love-android ignora la llave guardada y firmaba cada APK con una distinta, y Android no deja

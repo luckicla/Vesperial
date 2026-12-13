@@ -61,7 +61,10 @@ function Music.pick(app, sn, OUT, FIGHT)
         if won == false then return "derrota", false end
         return OUT, false
     end
-    if sn == "online_shop" then return "bazar", false end
+    if sn == "online_shop" then   -- la canción de la tienda (music/tienda.ogg); si falta, la del Bazar de antes
+        local A = package.loaded["audio"]
+        return (A and A.tracks and A.tracks.tienda) and "tienda" or "bazar", false
+    end
     if CALM[sn] then return "menu2", false end
     return nil
 end

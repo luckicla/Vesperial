@@ -316,11 +316,11 @@ end
 -- sigue por el mismo segundo pero con otro tono. Entre canciones distintas hay un fundido
 -- cruzado con filtro, y cada canción recuerda por dónde iba.
 A.TRACKS = {"run_verse", "run_breakdown", "run_piano", "run_neuro", "run_intro",
-    "menu", "menu2", "bazar", "derrota", "jefefinal", "hoguera"}
+    "menu", "menu2", "bazar", "derrota", "jefefinal", "hoguera", "batalla", "tienda"}
 A.FAMILY = {run_verse="run", run_breakdown="run", run_piano="run", run_neuro="run", run_intro="run"}
 -- volumen relativo de cada pista (los archivos ya están igualados a -14 LUFS)
 A.GAIN = {run_verse=1, run_breakdown=1, run_piano=1, run_neuro=1, run_intro=1,
-    menu=1, menu2=1, bazar=1, derrota=1, jefefinal=1, hoguera=1}
+    menu=1, menu2=1, bazar=1, derrota=1, jefefinal=1, hoguera=1, batalla=1, tienda=1}
 local SAME_FADE = .9              -- cambio dentro de la misma canción (como Balatro)
 local FADE_IN, FADE_OUT = 2.2, 1.6
 local MUFFLED = .22               -- filtro para la versión «apagada» (pausa, hoguera...)
@@ -411,6 +411,20 @@ function A.update(chosen, volume, dt, muffle)
             end
         end
     end
+end
+
+-- Para que el fondo vaya con la música (ui/backdrop.lua): segundo por el que va una pista y cuánto se oye ahora mismo
+-- (0..1: fundido de volumen por lo abierto que esté el filtro; apagada en la pantalla de inicio de la expedición = poco).
+function A.position(name)
+    local tr = A.tracks and A.tracks[name]
+    if not tr or not tr:isPlaying() then return nil end
+    local ok, p = pcall(tr.tell, tr)
+    return ok and p or nil
+end
+function A.presence(name)
+    local k = mus.k[name] or 0
+    if k <= 0 then return 0 end
+    return math.sin(k * math.pi / 2) * (mus.lp[name] or 1)
 end
 
 -- Al volver de segundo plano (sobre todo en Android) el sistema puede dejar las

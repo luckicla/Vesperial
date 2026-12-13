@@ -13,6 +13,7 @@ local g = love.graphics
 local M = {}
 M.CARD = "s4_jester"
 M.AMIGOS = 10          -- amistad necesaria para que te dé su carta
+M.CPS = 40             -- letras por segundo al escribir (el tutorial va a 55: Milo, algo más pausado)
 
 -- Cada nodo: t = lo que dice Milo, o = respuestas {texto, ir a, f = cambio de amistad}. "_menu" vuelve a los temas.
 -- Texto con su tono y caritas (:3 :P c: ;3 :v :l).
@@ -252,11 +253,19 @@ function M.open(app, rect)
         local bw = math.min(360, T.W - 12 - bx)
         if bw < 260 then bw = 300; bx = T.W - 12 - bw end
         local by = math.max(14, hy + 6)
-        local n = math.floor((app.t - st.tt) * 48)
+        -- escribe letra a letra con el mismo «tic» suave del tutorial (ui/guide.lua) cada dos letras
+        local n = math.floor((app.t - st.tt) * M.CPS)
         local shown = text
         local len = utf8 and utf8.len(text) or #text
         local typing = utf8 and n < len
         if typing then shown = text:sub(1, (utf8.offset(text, n + 1) or (#text + 1)) - 1) end
+        if st.lastN == nil or st.lastTT ~= st.tt then st.lastN, st.lastTT = 0, st.tt end
+        if typing and n > st.lastN then
+            local i = utf8.offset(text, n) or n
+            local ch = text:sub(i, i)
+            if ch ~= " " and n % 2 == 0 then app:play("hover", .8 + (n * 37 % 9) / 18) end
+            st.lastN = n
+        end
         m.typing = typing and true or false   -- ui/milomenu.lua: mueve la boca mientras escribe
         -- cuadro de diálogo con el marco de las ventanas del juego (ui/ventana.lua) y un piquito que sale de la boca de Milo
         local pad = 22
