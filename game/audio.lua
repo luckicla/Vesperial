@@ -316,14 +316,14 @@ end
 -- sigue por el mismo segundo pero con otro tono. Entre canciones distintas hay un fundido
 -- cruzado con filtro, y cada canción recuerda por dónde iba.
 A.TRACKS = {"run_verse", "run_breakdown", "run_piano", "run_neuro", "run_intro",
-    "menu", "menu2", "bazar", "derrota", "jefefinal", "hoguera", "batalla", "tienda", "batalla_triste"}
+    "menu", "menu2", "bazar", "derrota", "jefefinal", "hoguera", "batalla", "tienda", "batalla_triste", "batalla_jefe"}
 A.FAMILY = {run_verse="run", run_breakdown="run", run_piano="run", run_neuro="run", run_intro="run",
     -- la canción de batalla y su versión triste (más grave y oscura, misma duración): suenan sincronizadas y se pasa de una a
     -- otra sin perder el compás (poca vida, perder)
-    batalla="bat", batalla_triste="bat"}
+    batalla="bat", batalla_triste="bat", batalla_jefe="bat"}
 -- volumen relativo de cada pista (los archivos ya están igualados a -14 LUFS)
 A.GAIN = {run_verse=1, run_breakdown=1, run_piano=1, run_neuro=1, run_intro=1,
-    menu=1, menu2=1, bazar=1, derrota=1, jefefinal=1, hoguera=1, batalla=1, tienda=1, batalla_triste=1}
+    menu=1, menu2=1, bazar=1, derrota=1, jefefinal=1, hoguera=1, batalla=1, tienda=1, batalla_triste=1, batalla_jefe=1}
 local SAME_FADE = .9              -- cambio dentro de la misma canción (como Balatro)
 local FADE_IN, FADE_OUT = 2.2, 1.6
 local MUFFLED = .22               -- filtro para la versión «apagada» (pausa, hoguera...)
@@ -487,7 +487,7 @@ end
 function A.presence(name)
     if name == "batalla" then   -- la triste cuenta a medias (el fondo se mueve menos cuando la música está triste)
         local function one(n) local k = mus.k[n] or 0; return k <= 0 and 0 or math.sin(k * math.pi / 2) * (.55 + .45 * (mus.lp[n] or 1)) end
-        return math.max(one("batalla"), one("batalla_triste") * .5)
+        return math.max(one("batalla"), one("batalla_jefe"), one("batalla_triste") * .5)
     end
     local k = mus.k[name] or 0
     if k <= 0 then return 0 end

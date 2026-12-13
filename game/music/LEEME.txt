@@ -29,6 +29,8 @@ Añadidas (dic 2026)
                  En bucle del segundo 11,15 al 107,17 del original. Su ritmo (music/batalla_ritmo.lua) mueve el fondo.
   tienda.ogg     "Bossa" de springyspringo: Bazar (amortiguada al abrir sobres), mercader de las expediciones y tienda del
                  Online. En bucle del segundo 6,18 al 50,83 del original (la canción repite ahí su primera mitad).
+  batalla_jefe.ogg   la de batalla para los JEFES, con la MISMA duración (familia "bat", cambia sin cortes): graves
+                 una octava por debajo, una capa grave a un tritono con eco y algo de saturación para que suene amenazante.
   batalla_triste.ogg  la de batalla 3 semitonos más grave, más oscura y con eco, con la MISMA duración: forma familia con
                  batalla.ogg (suenan sincronizadas). Suena con poca vida y al perder. Al ganar la música da un frenazo corto y
                  al perder se para como una cinta antes de entrar la triste (audio.lua, A.tapeFx).

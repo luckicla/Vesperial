@@ -3754,7 +3754,7 @@ function V.statusRing(effs, W, h, P, a, loveK)
     local t = V.animTime() or 0
     local n = #effs
     local pad = math.max(3, W * .025)
-    local pts = ringPoints(W + 2 * pad, h + 2 * pad, W * .09, 160)
+    local pts = ringPoints(W + 2 * pad, h + 2 * pad, W * .17, 200)   -- esquinas bien redondeadas (ni cuadrado ni círculo)
     local np = #pts / 2 - 1
     local oldStyle, oldJoin = g.getLineStyle(), g.getLineJoin()
     g.setLineStyle("smooth"); g.setLineJoin("bevel")
@@ -3788,18 +3788,37 @@ function V.statusRing(effs, W, h, P, a, loveK)
                 g.setLineWidth(W * .022); T.color(st.col, .95 * al); g.line(seg)
                 g.setLineWidth(math.max(1, W * .008)); T.color({1, 1, 1}, .55 * al); g.line(seg)
             end
-            -- destello que recorre el tramo (Égida y Enamorada) / burbujas (Veneno)
+            -- brillos que recorren el borde AL RITMO de la música (ui/backdrop.lua, B.beat): avanzan a saltos con cada bombo
+            -- y se encienden más en el golpe; sin música, avanzan solos y despacio
             local cnt = #seg / 2
-            if not st.dashed and not st.bubbles then
-                local f = (t * .45 + i * .3) % 1
+            local pump, kicks = 0, 0
+            local okB, Bk = pcall(require, "ui.backdrop")
+            if okB and Bk.beat then pump, kicks = Bk.beat() end
+            local beatPos = (kicks or 0) * .125 + (1 - math.exp(-(1 - math.min(1, pump * 1.2)) * 3)) * .125
+            for sp = 0, 1 do
+                local f = ((pump > 0 and beatPos or t * .3) + sp * .5 + i * .27) % 1
                 local k = math.max(1, math.min(cnt, math.floor(f * cnt) + 1))
+                local glowA = (.55 + .45 * math.min(1, pump * 1.5)) * al
                 g.setBlendMode("add")
-                T.color(st.glow, .8 * al)
-                g.circle("fill", seg[k * 2 - 1], seg[k * 2], W * .035)
-                T.color({1, 1, 1}, .7 * al)
-                g.circle("fill", seg[k * 2 - 1], seg[k * 2], W * .015)
+                T.color(st.glow, .75 * glowA)
+                g.circle("fill", seg[k * 2 - 1], seg[k * 2], W * (.03 + .02 * pump))
+                T.color({1, 1, 1}, .7 * glowA)
+                g.circle("fill", seg[k * 2 - 1], seg[k * 2], W * .013)
+                -- estela corta detrás del brillo
+                for tr = 1, 5 do
+                    local kk = k - tr
+                    if kk >= 1 then
+                        T.color(st.glow, .45 * glowA * (1 - tr / 6))
+                        g.circle("fill", seg[kk * 2 - 1], seg[kk * 2], W * .018 * (1 - tr / 7))
+                    end
+                end
                 g.setBlendMode("alpha")
-            elseif st.bubbles then
+            end
+            -- todo el borde late un poco con el bombo
+            if pump > .02 then
+                g.setBlendMode("add"); g.setLineWidth(W * .05); T.color(st.glow, .18 * pump * al); g.line(seg); g.setBlendMode("alpha")
+            end
+            if st.bubbles then
                 for b = 1, 4 do
                     local f = (t * .25 + b / 4) % 1
                     local k = math.max(1, math.min(cnt, math.floor(f * cnt) + 1))

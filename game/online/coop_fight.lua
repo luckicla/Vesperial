@@ -255,6 +255,7 @@ function M.event(S, app, ev)
                 local x, y = LANE_X[d.lane], ROW_Y[d.side]
                 if d.unit then F.fl[d.unit.uid] = 1 end
                 X.float(fx, x, y - 10, "-" .. d.n, T.red, 36 + math.min(22, d.n * 3))
+                if X.slash then X.slash(fx, x, y, {1, .8, .65}, d.n >= 4) end
                 X.burst(fx, x, y, {1,.55,.35}, 8 + d.n * 2, 220, .5, 5)
                 X.ring(fx, x, y, 54 + d.n * 6, {1,.7,.4}, .35)
                 X.shake(fx, 2 + d.n)
@@ -267,6 +268,7 @@ function M.event(S, app, ev)
                 if (d.soak or 0) > 0 then X.float(fx, h.x + 40, h.y - 10, "-" .. d.soak, T.blue, 24, {font = "bold"}) end
                 if (d.n or 0) > 0 then
                     X.float(fx, h.x, h.y, "-" .. d.n, T.red, 42 + math.min(26, d.n * 3))
+                    if X.slash then X.slash(fx, h.x, h.y, {1, .7, .6}, d.n >= 5) end
                     X.burst(fx, h.x, h.y, {1,.4,.3}, 12 + d.n * 2, 260, .6, 6)
                     X.shake(fx, 3 + d.n)
                     F.heroFlash[d.side] = 1
@@ -307,6 +309,7 @@ function M.event(S, app, ev)
                     local col = suitCol(C.byId[u.id].suit)
                     X.burst(fx, x, y, col, 30, 280, .9, 6)
                     X.ring(fx, x, y, 100, col, .5)
+                    if X.anim then X.anim(fx, "humo_negro", x, y, {size = 190, size1 = 260, life = .9, a = .85}); X.smoke(fx, x, y, 4, T.mix(col, {.3, .28, .32}, .5), 80) end
                     X.float(fx, x, y - 50, d.side == "e" and "¡Derribada!" or "Caída", d.side == "e" and T.gold or T.muted, 24, {font = "display", life = 1.2})
                     app:play("death")
                 end)

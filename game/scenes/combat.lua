@@ -409,7 +409,7 @@ local function onEvent(kind, d)
         view.combo = nil
     elseif kind == "draw" then
         local inst = d.inst
-        if d.side == "p" then local v = visOf(inst.uid, 62, 680, .36); v.r = 0; v.drawn = app.t
+        if d.side == "p" then local v = visOf(inst.uid, 98, 660, .36); v.r = 0; v.drawn = app.t
         else visOf(inst.uid, 900, -40, .2) end
         app:play("draw")
     elseif kind == "play" then
@@ -655,7 +655,7 @@ local function onEvent(kind, d)
         end
         if view.showcase and view.showcase.hold then view.showcase = nil end
     elseif kind == "hand_swap" then
-        local v = visOf(d.inst.uid, 62, 680, .36); v.r = 0; v.drawn = app.t
+        local v = visOf(d.inst.uid, 98, 660, .36); v.r = 0; v.drawn = app.t
         app:play("flip"); app:play("draw")
     elseif kind == "artifact" then
         view.artPulse = view.artPulse or {}
@@ -943,6 +943,7 @@ function S.enterOnline(a, driver)
     f = driver.f
     view = newView()
     if f.round and f.round >= 12 then SD.on(view.sd, app, f.round - 11, true) end
+    S.dealOpening()
     Burn.release()
     F.setEnv(env)
     return view
@@ -975,6 +976,16 @@ function S._pending(uid, target, inst)
     end
     view.pending[uid] = {x = x, y = y - 24, s = c and c.type == "unit" and .95 or .8}
 end
+-- Reparte la mano de salida desde el mazo: cada carta espera su turno encima del mazo (v.hold) y sale con su sonido.
+function S.dealOpening()
+    for i, inst in ipairs(f.p.hand) do
+        local v = visOf(inst.uid, 98, 660, .36)
+        v.x, v.y, v.s, v.r = 98, 660, .36, 0
+        v.hold = app.t + .35 + (i - 1) * .13
+        v.drawn = v.hold
+        v.holdSnd = true
+    end
+end
 S._env = env
 S.HERO = HERO          -- retratos de los dos lados (la presentación «VS» online lleva allí las fichas)
 S._onEvent = onEvent
@@ -1002,12 +1013,8 @@ function S.enter(a, args)
         f.introShown = true
         app.modal = S.dialogueModal(foe, foe.dialogue.intro)
     end
-    -- Posiciones iniciales de la mano.
-    local lay = handLayout(#f.p.hand)
-    for i, inst in ipairs(f.p.hand) do
-        local v = visOf(inst.uid, 60, 720, .2)
-        v.x, v.y = 60 + i * 10, 720
-    end
+    -- Mano inicial: se roba del mazo carta a carta (boca abajo, vuelan a la mano y se dan la vuelta)
+    S.dealOpening()
     for _, side in ipairs({"p", "e"}) do
         for l = 1, F.LANES do
             local u = f[side].lanes[l]
@@ -1185,8 +1192,13 @@ function S.update(a, dt)
         elseif view.sel == i then
             ty, ts, tr = lay[i].y - 40, 1.08, 0
         end
-        if dragging then Dg.step(v, tx, ty, dt, ts)
-        else Dg.release(v, dt); approach(v, tx, ty, ts, tr, dt, 14) end
+        if v.hold and app.t < v.hold and not dragging then
+            -- aún en el mazo esperando a que la repartan
+        else
+            if v.holdSnd then v.holdSnd = nil; app:play("draw", .9) end
+            if dragging then Dg.step(v, tx, ty, dt, ts)
+            else Dg.release(v, dt); approach(v, tx, ty, ts, tr, dt, 14) end
+        end
     end
     for i, inst in ipairs(f.e.hand) do
         local v = visOf(inst.uid, 900, -40, .2)
@@ -1221,9 +1233,36 @@ end
 local function drawSlot(side, lane, highlight)
     local x, y, w, h = slotRect(side, lane)
     local c = side == "p" and {.30,.55,.62} or {.62,.32,.34}
+    local rt = love.timer.getTime()
+    local pump = select(1, B.beat()) or 0
+    local empty = not f[side].lanes[lane]
+    local ph = rt * 1.3 + lane * .7 + (side == "e" and 2 or 0)
+    local br = .5 + .5 * math.sin(ph)
     T.rrect(x, y, w, h, 14, {.02,.015,.04}, .45)
-    T.rrect(x + .5, y + .5, w - 1, h - 1, 14, c, .28, "line")
-    T.suitIcon(4, x + w/2, y + h/2, 14, c, .14)
+    T.rrect(x + .5, y + .5, w - 1, h - 1, 14, c, .22 + .10 * br + .15 * pump, "line")
+    if empty then
+        -- esquinas que respiran hacia dentro y hacia fuera
+        local in_ = 4 + 3 * br + 3 * pump
+        local L = 14
+        g.setLineWidth(2); T.color(c, .45 + .25 * br + .2 * pump)
+        for _, q in ipairs({{x + in_, y + in_, 1, 1}, {x + w - in_, y + in_, -1, 1}, {x + in_, y + h - in_, 1, -1}, {x + w - in_, y + h - in_, -1, -1}}) do
+            g.line(q[1], q[2] + q[4] * L, q[1], q[2], q[1] + q[3] * L, q[2])
+        end
+        g.setLineWidth(1)
+        -- destello que recorre el borde del hueco
+        local per = 2 * (w + h)
+        local d = ((rt * 60 + lane * 70) % per)
+        local px, py
+        if d < w then px, py = x + d, y elseif d < w + h then px, py = x + w, y + d - w
+        elseif d < 2 * w + h then px, py = x + w - (d - w - h), y + h else px, py = x, y + h - (d - 2 * w - h) end
+        g.setBlendMode("add"); T.color(c, .35); g.circle("fill", px, py, 5); T.color({1, 1, 1}, .25); g.circle("fill", px, py, 2); g.setBlendMode("alpha")
+        -- palo que flota y gira despacio
+        g.push(); g.translate(x + w / 2, y + h / 2 + math.sin(ph * .8) * 3); g.scale(1 + .06 * pump)
+        T.suitIcon(4, 0, 0, 14, c, .14 + .08 * br)
+        g.pop()
+    else
+        T.suitIcon(4, x + w/2, y + h/2, 14, c, .14)
+    end
     if highlight == true then Dg.slotMark(x, y, w, h, 14, T.gold, side == "p" and lane or lane + 5)
     elseif highlight == "dim" then Dg.slotDim(x, y, w, h, 14) end
 end
@@ -1462,11 +1501,10 @@ end
 
 local function drawPiles()
     local s = f.p
-    T.panel(PILE.x, PILE.y, PILE.w, PILE.h, {r=10, fill={.06,.045,.09}, alpha=.92})
     local nd, nu = s.deckN or #s.deck, s.discN or #s.discard   -- en línea los contadores llegan del servidor
     g.push()   -- caja estática
-    I.sway("pdeck", PILE.x + 26, PILE.cy, 0)   -- el mazo solo destella de vez en cuando (drawPile)
-    drawPile("deck", PILE.x + 26, nd, {label="Mazo", dim=false,
+    I.sway("pdeck", PILE.x + PILE.w - 26, PILE.cy, 0)   -- el mazo (a la derecha) solo destella de vez en cuando (drawPile)
+    drawPile("deck", PILE.x + PILE.w - 26, nd, {label="Mazo", dim=false,
         title="Tu mazo: " .. nd .. (nd == 1 and " carta" or " cartas") .. " · pulsa para verlas",
         body="Robas una al empezar cada turno. El orden es secreto.",
         onClick=function()
@@ -1475,8 +1513,8 @@ local function drawPiles()
             U.openDeck(app, {title="Cartas por robar", subtitle=#list .. " cartas en tu mazo (el orden es secreto)", cards=list})
         end})
     g.pop()
-    I.sway("pdisc", PILE.x + PILE.w - 26, PILE.cy, .8, 9)   -- las usadas: balanceo lento
-    drawPile("disc", PILE.x + PILE.w - 26, nu, {label="Usadas", dim=true, cards=f.p.discard,
+    I.sway("pdisc", PILE.x + 26, PILE.cy, .8, 9)   -- las usadas (a la izquierda): balanceo lento
+    drawPile("disc", PILE.x + 26, nu, {label="Usadas", dim=true, cards=f.p.discard,
         title="Usadas: " .. nu .. (nu == 1 and " carta" or " cartas") .. " · pulsa para verlas",
         body="Se vuelven a barajar cuando se acaba tu mazo.",
         onClick=function()
@@ -2117,8 +2155,25 @@ local function drawCombatBody(a)
     local ox, oy = X.offset(view.fx)
     g.push()
     g.translate(ox, oy)
-    -- mesa
-    T.rrect(262, 106, 640, 400, 26, {.02,.015,.035}, .55)
+    -- mesa: cristal de tinta que ondula (mesa.glsl); si no hay shader, la de siempre
+    if S.mesaSh == nil then
+        local ok, sh = pcall(love.graphics.newShader, "mesa.glsl")
+        S.mesaSh = ok and sh or false
+    end
+    if S.mesaSh then
+        local sx0, sy0 = g.transformPoint(262, 106)
+        local sx1, sy1 = g.transformPoint(902, 506)
+        local pump = select(1, B.beat()) or 0
+        local rt = love.timer.getTime()
+        S.mesaSh:send("uT", rt % 1000); S.mesaSh:send("uPump", math.min(1, pump))
+        local dpi = g.getDPIScale and g.getDPIScale() or 1   -- screen_coords del shader van en píxeles reales
+        sx0, sy0, sx1, sy1 = sx0 * dpi, sy0 * dpi, sx1 * dpi, sy1 * dpi
+        S.mesaSh:send("uRect", {sx0, sy0, sx1 - sx0, sy1 - sy0}); S.mesaSh:send("uRad", 26 * (sx1 - sx0) / 640)
+        S.mesaSh:send("uTint", {.05, .035, .09}); S.mesaSh:send("uGold", {T.gold[1], T.gold[2], T.gold[3]})
+        g.setShader(S.mesaSh); g.setColor(1, 1, 1, 1); g.rectangle("fill", 258, 102, 648, 408); g.setShader()
+    else
+        T.rrect(262, 106, 640, 400, 26, {.02,.015,.035}, .55)
+    end
     T.rrect(262.5, 106.5, 639, 399, 26, T.goldDk, .35 + (I.beat("mesa", .9) - .5) * .16, "line")   -- el borde de la mesa late
     T.color(T.gold, .18); g.rectangle("fill", 280, 304, 604, 1)
     I.push("lblr", 290, 122, 1.2, {noRot = true}); T.text("RIVAL", 276, 116, "ui", 11, {.85,.45,.45}, nil, nil, .7); g.pop()

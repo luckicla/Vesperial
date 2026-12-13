@@ -20,50 +20,67 @@ local function dying(side)
         and side.hp > 0 and side.hp <= math.max(6, side.max * .2)
 end
 
+-- Audio nuevo (como el juego normal, main.lua): si existe la canción de batalla (music/batalla.ogg) suena en todo lo que es
+-- partida y solo cambia lo apagada que se oye; poca vida y derrota, su versión triste; hoguera y tienda, su canción propia.
+local function bat()
+    local A = package.loaded["audio"]
+    return (A and A.tracks and A.tracks.batalla) and true or false
+end
+local function has(name)
+    local A = package.loaded["audio"]
+    return (A and A.tracks and A.tracks[name]) and true or false
+end
+
 local function coop(app, OUT, FIGHT)
     local S = loaded("online.scenes.coop_game")
     local v = S and S.view
-    if not v then return OUT, false end
+    local B = bat()
+    if not v then return B and "batalla" or OUT, B and .35 or false end
     local ph = v.phase
     if v.over or ph == "end" then
         local r = v.result
         local won = type(r) == "table" and (r.victory == true or r.reason == "victory")
+        if B then return won and "batalla" or "batalla_triste", won and .35 or .6 end
         return won and OUT or "derrota", false
     end
     if ph == "fight" and v.fight then
         local f = v.fight
-        local music = f.kind == "boss" and "run_neuro" or f.kind == "elite" and "run_intro" or FIGHT
-        -- el jefe final usa la misma música que los demás jefes
         local mine = f.tables and v.you and f.tables[v.you]
-        if f.kind ~= "boss" and mine and mine.p and dying(mine.p) then music = "derrota" end
+        local low = f.kind ~= "boss" and mine and mine.p and dying(mine.p)
+        if B then return low and "batalla_triste" or "batalla", false end
+        local music = f.kind == "boss" and "run_neuro" or f.kind == "elite" and "run_intro" or FIGHT
+        if low then music = "derrota" end
         return music, false
     end
-    if ph == "rest" then return "run_breakdown", false end
-    if ph == "shop" then return "run_intro", false end
-    if ph == "event" then return OUT, true end
-    return "run_intro", false                           -- mapa y botín (igual que el mapa del juego normal)
+    if ph == "rest" then return has("hoguera") and "hoguera" or "run_breakdown", false end
+    if ph == "shop" then return has("tienda") and "tienda" or "run_intro", false end
+    if ph == "event" then if B then return "batalla", .25 end; return OUT, true end
+    if B then return "batalla", .35 end                -- mapa y botín: la de batalla algo apagada
+    return "run_intro", false
 end
 
 function Music.pick(app, sn, OUT, FIGHT)
+    local B = bat()
     if sn == "coop" or sn == "coop_game" then return coop(app, OUT, FIGHT) end
     if sn == "relay" then
-        -- banquillo (esperas a que juegue tu compañero): la pista más tranquila de la familia de la expedición
-        -- (run_breakdown, sincronizada con la de combate: al volver a la mesa solo cambia la versión que se oye)
+        -- banquillo (esperas a que juegue tu compañero): la misma canción, apagada; en la mesa, a tope
         local R = loaded("online.scenes.relay")
-        if R and R.onBench and R.onBench() then return "run_breakdown", false end
+        local bench = R and R.onBench and R.onBench()
+        if B then return "batalla", bench and .35 or false end
+        if bench then return "run_breakdown", false end
         return FIGHT, false
     end
-    if sn == "ffa" or sn == "match_duel" or sn == "duel" then return FIGHT, false end
-    if PREP[sn] then return OUT, false end                -- preparar partida = como preparar la expedición
+    if sn == "ffa" or sn == "match_duel" or sn == "duel" then return B and "batalla" or FIGHT, false end
+    if PREP[sn] then if B then return "batalla", .1 end; return OUT, false end   -- preparar partida: muy apagada
     if sn == "match_result" then
         local R = loaded("online.scenes.match_result")
         local won = R and R.won and R.won()
+        if B then return won == false and "batalla_triste" or "batalla", won == false and .6 or .35 end
         if won == false then return "derrota", false end
         return OUT, false
     end
     if sn == "online_shop" then   -- la canción de la tienda (music/tienda.ogg); si falta, la del Bazar de antes
-        local A = package.loaded["audio"]
-        return (A and A.tracks and A.tracks.tienda) and "tienda" or "bazar", false
+        return has("tienda") and "tienda" or "bazar", false
     end
     if CALM[sn] then return "menu", .55 end   -- la canción del menú, un poco apagada (como los submenús del juego)
     return nil

@@ -157,6 +157,7 @@ function app:switch(name, args)
     self.tip = nil
     self.modal = nil
     self.guide = nil
+    self.guidePending = nil   -- (lo que la escena nueva pida al entrar sale cuando acabe la carga: ui/guide.lua)
     if self.scene.enter then self.scene.enter(self, args) end
     RF.onSwitch(self, prev, name, args)   -- VS antes del combate y apertura del mapa (ui/runfx.lua)
 end
@@ -469,6 +470,8 @@ function love.update(dt)
         local kind = run and run.fightKind
         -- combates (normales, élites y jefes): la de batalla a tope; sin ella, las de antes
         music = BAT or (kind == "boss" and "run_neuro" or kind == "elite" and "run_intro" or FIGHT)
+        -- jefes: la misma canción en su versión amenazante (graves una octava abajo, tritono grave y saturación), sin cortes
+        if BAT and kind == "boss" and A.tracks.batalla_jefe then music = "batalla_jefe" end
         -- el jefe final usa la misma música que los demás jefes
         -- jefes de mods con «music» (boss o final): su pista, si existe en el juego
         local fid = run and run.fight and run.fight.enemyId
@@ -507,7 +510,7 @@ function love.update(dt)
     -- derrota o rendición (cualquier modo): la música de muerte hasta volver al menú (en la expedición, la de batalla triste)
     if app.defeatAt then
         if sn == "menu" or sn == "online_menu" or sn == "newrun" then app.defeatAt = nil
-        elseif run and app.mode ~= "online" and BAT then music, muffle = "batalla_triste", .6
+        elseif BAT then music, muffle = "batalla_triste", .6           -- (también en el Online)
         else music, muffle = "derrota", false end
     end
     if run and sn == "summary" and run.result == "lose" and BAT then music, muffle = "batalla_triste", .5 end

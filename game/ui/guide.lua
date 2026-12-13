@@ -38,8 +38,22 @@ Gd.NAME = "Milo"
 local NUDGES = {"¿Hola? Aquí, cielo :l", "Te espero, ¿eh? :3", "Que no muerdo... mucho ;3"}
 local PRAISES = {"¡Eso es! c:", "¡Así, así! :3", "Mmm, qué bien :P"}
 
+-- ¿Hay una carga o una transición en pantalla (sello, fundido, VS antes del combate, pantalla de carga)? Entonces Milo espera:
+-- sus explicaciones salen después, cuando ya se ve la pantalla nueva.
+local function busy(app)
+    if app.loading or app.trans then return true end
+    local Z = package.loaded["ui.sello"]
+    if Z and ((Z.blocking and Z.blocking(app)) or Z.intro) then return true end
+    local RF = package.loaded["ui.runfx"]
+    if RF and RF.blocksScene and RF.blocksScene() then return true end
+    return false
+end
+Gd.busy = busy
+
 function Gd.say(app, lines, opts)
     opts = opts or {}
+    if busy(app) then app.guidePending = {lines = lines, opts = opts}; return end
+    app.guidePending = nil
     app.guide = {lines=lines, i=1, t0=app.t, opts=opts, last=0}
     Gd._shown(app)
 end
@@ -143,6 +157,15 @@ function Gd.passthrough(app)
 end
 
 function Gd.update(app)
+    -- una explicación que llegó durante una carga: sale ahora, medio segundo después de que se vea la pantalla
+    local pend = app.guidePending
+    if pend and not app.guide then
+        if busy(app) then pend.readyAt = nil
+        else
+            pend.readyAt = pend.readyAt or (app.t + .5)
+            if app.t >= pend.readyAt then app.guidePending = nil; Gd.say(app, pend.lines, pend.opts) end
+        end
+    end
     local gd = app.guide
     if not gd then return end
     local l = lineOf(gd)

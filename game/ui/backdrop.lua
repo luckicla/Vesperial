@@ -48,7 +48,7 @@ local inkCur = {c0={0,0,0}, c1={0,0,0}, c2={0,0,0}, gold={0,0,0}}
 -- combate y algo menos fuera. Con «movimiento» apagado, nada. B.beat() lo comparte con el menú (botones, nubes, logo).
 -- Todo con el reloj real (love.timer), nunca el del combate: así a x1,5/x2/x3 el fondo no se queda atrás ni se congela.
 local rhythms, groove = {}, {hue = 0, hueT = 0, hit = 0, lastPos = nil, e = 0, b = 0, pump = 0, drift = 0, kicks = 0, track = nil}
-local RHYTHM_OF = {batalla = "batalla", batalla_triste = "batalla", menu = "menu"}
+local RHYTHM_OF = {batalla = "batalla", batalla_triste = "batalla", batalla_jefe = "batalla", menu = "menu"}
 local function rhythmData(name)
     if not name then return nil end
     local r = rhythms[name]
@@ -89,17 +89,32 @@ local function grooveStep(app, dt, key)
         local e, b = (data.e[i] or 0) / 99, (data.b[i] or 0) / 99
         groove.e = groove.e + (e - groove.e) * math.min(1, dt * 6)
         groove.b = groove.b + (b - groove.b) * math.min(1, dt * 10)
+        -- latido exacto: se mira el último bombo antes del segundo por el que va la canción (búsqueda binaria), así va
+        -- clavado con el audio aunque el juego vaya a tirones; se va en un cuarto de segundo
+        local ks, kf = data.kicks or {}, data.kf or {}
+        local lo, hi = 1, #ks
+        local idx = 0
+        while lo <= hi do
+            local mid = math.floor((lo + hi) / 2)
+            if ks[mid] <= pos then idx = mid; lo = mid + 1 else hi = mid - 1 end
+        end
+        local kt, kk
+        if idx > 0 then kt, kk = ks[idx], kf[idx] or .8
+        elseif #ks > 0 then kt, kk = ks[#ks] - (data.dur or 0), kf[#ks] or .8 end   -- (justo después de volver a empezar)
+        groove.pump = kt and (kk * math.exp(-(pos - kt) * 8)) or 0
+        if idx ~= groove.kidx then groove.kidx = idx; if idx > 0 then groove.kicks = groove.kicks + 1 end end
+        -- golpes grandes y cambios de sección: se detectan al pasar por ellos
         local lp = groove.lastPos
-        if lp and pos ~= lp and math.abs(pos - lp) < 2 or (lp and pos < lp) then
+        if lp and ((pos > lp and pos - lp < 2) or pos < lp) then
             local function crossed(t) if pos >= lp then return t > lp and t <= pos else return t > lp or t <= pos end end
             for _, t in ipairs(data.hits or {}) do
-                if crossed(t) and R > .3 then groove.hit = 1; groove.hueT = groove.hueT + 2; groove.pulseAt = love.timer.getTime() end
+                if crossed(t) and R > .3 then groove.hit = 1; groove.hueT = groove.hueT + 2 end
             end
             for _, t in ipairs(data.secs or {}) do if crossed(t) then groove.hueT = groove.hueT + 1 end end
-            for k, t in ipairs(data.kicks or {}) do
-                if crossed(t) then groove.pump = math.max(groove.pump, (data.kf and data.kf[k]) or .8); groove.kicks = groove.kicks + 1 end
-            end
         end
+        -- notas y golpes agudos: la tinta se desplaza con ellos (no solo late)
+        local ov = (data.o and data.o[i] or 0) / 99
+        groove.o = (groove.o or 0) + (ov - (groove.o or 0)) * math.min(1, dt * 12)
         groove.lastPos = pos
     else
         groove.e = groove.e * math.max(0, 1 - dt * 2); groove.b = groove.b * math.max(0, 1 - dt * 2)
@@ -107,7 +122,7 @@ local function grooveStep(app, dt, key)
     end
     groove.R = (groove.R or 0) + (R - (groove.R or 0)) * math.min(1, dt * 2)
     groove.hit = math.max(0, groove.hit - dt * 1.4)
-    groove.pump = groove.pump * math.exp(-dt * 7)
+    if not (data and pos) then groove.pump = groove.pump * math.exp(-dt * 8); groove.o = (groove.o or 0) * math.exp(-dt * 4) end
     groove.drift = groove.drift + dt * .04 * groove.R
     local target = (HUES[(groove.hueT % #HUES) + 1] + .35 * math.sin(groove.drift)) * math.min(1, groove.R * 1.3)
     groove.hue = groove.hue + (target - groove.hue) * math.min(1, dt * (groove.hit > .5 and 2.5 or .6))
@@ -206,7 +221,7 @@ function B.draw(app, mode, dim)
         cur = {order = ORDER[key] or 0, spin = pal.spin or .004, swirl = pal.swirl or 1.5}
         for _, k in ipairs(COL) do cur[k] = {unpack(pal[k])} end
     end
-    if not lastRT or RT - lastRT >= 1/30 or RT < lastRT then
+    if not lastRT or RT - lastRT >= 1/50 or RT < lastRT then
         local dt = math.max(0, math.min(.1, RT - (lastRT or RT)))
         lastRT = RT
         last = RT
@@ -220,16 +235,24 @@ function B.draw(app, mode, dim)
         grooveStep(app, dt, key)
         local gR = groove.R or 0
         local gE, gB, gP = groove.e * gR, groove.b * gR, groove.pump * gR
-        spinT = (spinT + dt * m * (cur.spin * (1 + 1.2 * gB + 1.5 * groove.hit) * (1 + 3 * cur.order) + .035 * gR)) % (math.pi * 2 * 64)
-        local speed = (pal.speed or (.1 + .06 * cur.order)) * (1 + .9 * gE + 1.2 * groove.hit)
+        -- giro: muy lento para no marear (un pelín más con los graves)
+        spinT = (spinT + dt * m * cur.spin * (1 + .3 * gB) * (1 + 1.2 * cur.order)) % (math.pi * 2 * 64)
+        -- la tinta avanza más deprisa con cada nota o golpe agudo: se mueve con la música
+        local gO = (groove.o or 0) * gR
+        local speed = (pal.speed or (.1 + .06 * cur.order)) * (1 + .5 * gE + 2.2 * gO + .6 * groove.hit)
         inkT = inkT + dt * speed * m
+        -- y se empuja un poco hacia un lado que va cambiando con cada golpe de bombo
+        local pa = groove.kicks * 2.39996
+        groove.pushX = (groove.pushX or 0) + (math.cos(pa) * .02 * gP - (groove.pushX or 0)) * math.min(1, dt * 6)
+        groove.pushY = (groove.pushY or 0) + (math.sin(pa) * .02 * gP - (groove.pushY or 0)) * math.min(1, dt * 6)
         G.push("all"); G.setCanvas(canvas); G.origin(); G.setScissor(); G.clear(0, 0, 0, 1)
         if inkShader then
             local hu = groove.hue
             local pulseK = math.max(0, 1 - (RT - math.max(pulseAt, groove.pulseAt or -9)) * 1.2)
             local ip = {uRes = {RW, RH}, uTime = RT, uFlowT = inkT, uStars = 0,
                 uC0 = cur.c0, uC1 = hueRot(cur.c1, hu), uC2 = hueRot(cur.c2, hu), uGold = cur.gold,
-                uOrder = cur.order, uSpin = spinT, uPump = motion and gP or 0, uHit = groove.hit * gR, uSwirl = cur.swirl,
+                uOrder = cur.order, uSpin = spinT, uPump = motion and gP or 0, uHit = groove.hit * gR * .5, uSwirl = cur.swirl,
+                uPush = {groove.pushX or 0, groove.pushY or 0},
                 uPulse = motion and pulseK or 0, uPulseR = math.min(1.5, (RT - math.max(pulseAt, groove.pulseAt or -9)) * .6)}
             G.setShader(inkShader)
             for k2, v in pairs(ip) do pcall(inkShader.send, inkShader, k2, v) end

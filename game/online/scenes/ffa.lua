@@ -487,6 +487,7 @@ local function onEvent(ev)
             local v = d.unit and st.vis[d.unit.uid]
             if v then v.flash = 1 end
             X.float(fx, x, y - 10, "-" .. tostring(d.n), T.red, 36 + math.min(22, d.n * 3))
+            if X.slash then X.slash(fx, x, y, {1, .8, .65}, d.n >= 4) end
             X.burst(fx, x, y, {1, .55, .35}, 8 + d.n * 2, 200, .5, 5)
             X.shake(fx, 2 + d.n)
             app:play("hit", .9 + love.math.random() * .25)
@@ -498,6 +499,7 @@ local function onEvent(ev)
         if d.n > 0 then
             X.float(fx, clampX(x), y, "-" .. tostring(d.n), T.red, vis and (40 + math.min(26, d.n * 3)) or 22, {rise = vis and 60 or 26})
             X.burst(fx, x, y, {1, .4, .3}, vis and 12 + d.n * 2 or 8, 220, .55, 5)
+            if vis and X.slash then X.slash(fx, x, y, {1, .7, .6}, d.n >= 5) end
             tileFlash(d.side, "hit")
             if vis then
                 X.shake(fx, 3 + d.n)

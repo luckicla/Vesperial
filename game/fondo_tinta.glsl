@@ -12,6 +12,7 @@ precision highp float;
 uniform vec2 uRes; uniform float uTime, uFlowT, uStars;
 uniform vec3 uC0, uC1, uC2, uGold;
 uniform float uOrder, uSpin, uPump, uHit, uPulse, uPulseR, uSwirl;
+uniform vec2 uPush;   // empujón de la tinta con el bombo (cambia de dirección en cada golpe)
 
 float hash12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 float vnoise(vec2 p) {
@@ -29,7 +30,7 @@ LP vec4 effect(LP vec4 tint, Image tex, LP vec2 st, LP vec2 screen) {
   vec2 c = vec2(asp * .5, .5);
   vec2 p0 = screen / uRes.y;
   // bombeo: un poco de acercamiento hacia el centro con cada bombo
-  p0 = c + (p0 - c) * (1. - .035 * uPump);
+  p0 = c + (p0 - c) * (1. - .03 * uPump) - uPush;
   float t = uFlowT;
 
   // --- orden: el espacio se retuerce en remolino alrededor del centro (como el fondo antiguo) ---
@@ -67,14 +68,14 @@ LP vec4 effect(LP vec4 tint, Image tex, LP vec2 st, LP vec2 screen) {
   col = mix(col, uC2, body * .9);
   col = mix(col, uC0, smoothstep(.72, .9, f) * .55);
   col += uC2 * fil * .35 * (1. - body);
-  col += uGold * rim * (.28 + .25 * uHit);
+  col += uGold * rim * (.28 + .10 * uHit);
 
   // luz central que late con el bombo y los golpes; onda de luz (uPulse)
   float cl = exp(-r * r * 5.);
-  col += mix(uC2, uGold, .5) * cl * (.10 * uPump + .25 * uHit);
+  col += mix(uC2, uGold, .5) * cl * (.08 * uPump + .08 * uHit);
   if (uPulse > .001) {
     float ring = exp(-pow((r - uPulseR * .9) / .06, 2.));
-    col += mix(uC2, uGold, .6) * ring * uPulse * .5;
+    col += mix(uC2, uGold, .6) * ring * uPulse * .25;
   }
   // grano de papel y viñeta
   vec2 v = screen / uRes - .5;
