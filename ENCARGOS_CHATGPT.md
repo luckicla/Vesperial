@@ -41,17 +41,19 @@ juego. Primero pide la hoja de personaje y, cuando te guste, pide el resto usand
 > yandere: sonrisa dulce que da un poco de miedo. Hoja de personaje con vista de frente, de lado y tres caras de ejemplo
 > (dulce, yandere con ojos vacíos y sonrisa, celosa). Fondo neutro.
 
-### 3b. Expresiones para su carta
+### 3b. Expresiones para su carta (15)
 
-**Archivos:** `game/art/blackcard/s4_tsukiko/figura_<expresión>.png`, 1024x768, fondo transparente. Una por cada expresión:
-neutra, feliz, triste, enfado, sorprendida, asustada, sonrojada, mona, coqueta, picara, beso, enamorada, celosa, aburrida, dormida, pensativa, impaciente, orgullosa, risa, euforica, asco, avergonzada, flipada, gatito, yandere, posesiva, obsesiva
+**Archivos:** `game/art/blackcard/s4_tsukiko/figura_<expresión>.png`, 1024x768, fondo transparente. Estas 15:
+neutra, feliz, mona, risa, sonrojada, enamorada, picara, beso, yandere, posesiva, obsesiva, celosa, enfado, triste, sorprendida
 
 > Usando la hoja de personaje de Tsukiko, dibuja a Tsukiko de pecho para arriba, centrada, mirando al frente, en un lienzo de
-> 1024x768 con fondo transparente, para la ilustración de una carta. Haz una imagen por cada expresión, con la MISMA postura,
-> tamaño y posición en todas (solo cambia la cara y un poco las manos): [pega aquí la lista de expresiones].
-> Las tres especiales: yandere (ojos vacíos sin brillo, sonrisa dulce y quieta, sombra en la cara), posesiva (abraza el
-> aire como si te abrazara a ti, mirada intensa) y obsesiva (pupilas de corazón enormes, mejillas rojas, sonrisa nerviosa).
-> Celosa = mirada asesina de reojo, no enfurruñada. Nada de expresiones tsundere ni brazos cruzados.
+> 1024x768 con fondo transparente, para la ilustración de una carta. Haz 15 imágenes, una por expresión, con la MISMA postura,
+> tamaño y posición en todas (solo cambia la cara y un poco las manos): neutra (sonrisa suave), feliz, mona (ojos grandes y
+> brillantes), risa (se tapa la boca con la mano), sonrojada, enamorada (mejillas rojas, mirada perdida), picara (guiño y
+> lengua), beso (labios lanzando un beso), yandere (ojos vacíos sin brillo, sonrisa dulce y quieta, sombra en la cara),
+> posesiva (abraza el aire como si te abrazara a ti, mirada intensa), obsesiva (pupilas de corazón enormes, sonrisa nerviosa),
+> celosa (mirada asesina de reojo), enfado (frío, sonrisa que da miedo), triste (lágrima, mirada suplicante) y sorprendida.
+> Es yandere, NO tsundere: nada de brazos cruzados ni enfurruñada.
 
 ### 3c. Capas del fondo de su carta (paralaje)
 
@@ -70,6 +72,40 @@ neutra, feliz, triste, enfado, sorprendida, asustada, sonrojada, mona, coqueta, 
 > fondo transparente, unos 1000 px de alto. Una imagen por expresión, misma postura en todas: [lista].
 
 (Si no los haces, el juego usa las expresiones de su carta.)
+
+### 3e. Animaciones de Tsukiko en pantalla (lo más importante)
+
+Tsukiko aparece por la esquina de la pantalla, habla, mira mal a Milo, te da su carta y se va: todo eso va animado con
+fotogramas. **Archivos:** `game/art/ui/tsukiko/anim/<animación>_1.png`, `_2.png`, `_3.png`... (fondo transparente, mismo encuadre
+y tamaño que los retratos de 3d, cintura para arriba mirando a la izquierda). El juego las reproduce a 8 fotogramas por segundo;
+en cuanto existan se usan solas, en el orden de los números.
+
+| Animación | Fotogramas | Qué hace |
+|---|---|---|
+| `entra` | 6-8 | Asoma desde fuera de la esquina derecha: primero solo el pelo y un cuerno, luego la cara con una sonrisa, al final entera saludando |
+| `respira` | 4 | En reposo: respira, se le mueven un poco el pelo y la cola, parpadea despacio (tiene que poder repetirse en bucle) |
+| `parpadea` | 3 | Ojos abiertos, medio cerrados, cerrados |
+| `habla` | 4 | Habla: boca cerrada, entreabierta, abierta, entreabierta (en bucle) |
+| `corazones` | 4 | Le salen corazones de los ojos y se lleva las manos a las mejillas (bucle) |
+| `corazones_habla` | 4 | Lo mismo, pero moviendo la boca |
+| `mirada` | 6 | Gira la cabeza hacia arriba a la izquierda (donde está Milo), los ojos se le vuelven vacíos y brillan en rojo, sonrisa siniestra |
+| `mirada_habla` | 4 | Mirando así, moviendo la boca |
+| `abrazo` | 6 | Abre los brazos y abraza el aire hacia ti, posesiva, apretando fuerte (bucle) |
+| `abrazo_habla` | 4 | Abrazando, moviendo la boca |
+| `carta` | 6-8 | Saca una carta del escote o de la manga con un giro de muñeca y te la ofrece estirando el brazo |
+| `beso` | 6 | Te lanza un beso con la mano y guiña un ojo |
+| `risa` | 4 | Risa suave y siniestra tapándose la boca (bucle) |
+| `despide` | 4 | Dice adiós con la mano, sonriendo dulce (bucle) |
+| `sale` | 6-8 | Se va por la esquina: se gira, te mira por encima del hombro y desaparece; lo último que se ve es la punta de la cola |
+
+Prompt (adjunta la hoja de personaje y uno de los retratos de 3d):
+
+> Necesito los fotogramas de una animación de Tsukiko para un juego, como una tira de fotogramas separados en imágenes sueltas.
+> Mismo personaje, mismo estilo, mismo tamaño, misma posición y mismo encuadre en TODOS los fotogramas (de cintura para arriba,
+> girada tres cuartos mirando a la izquierda, fondo transparente); entre un fotograma y el siguiente solo cambia un poco el
+> movimiento, para que al pasarlos seguidos se vea fluido. Animación: [nombre] en [N] fotogramas: [descripción de la tabla].
+
+Consejo: pide primero `respira`, `parpadea` y `habla`, que son las que más se ven, y luego el resto.
 
 ## 4. Sketch con el diseño del detective
 

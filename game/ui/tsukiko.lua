@@ -6,6 +6,10 @@
 --   * Imágenes (opcionales, PNG con fondo transparente, de cintura para arriba, mirando hacia la izquierda):
 --       art/ui/tsukiko/<estado>.png  con estado = neutra, feliz, yandere, posesiva, celosa, enamorada, sonrojada, picara, beso.
 --     Si faltan, usa las figuras de su carta (art/blackcard/s4_tsukiko/figura_<estado>.png) y, si tampoco están, su carta.
+--   * Animaciones (opcionales): art/ui/tsukiko/anim/<animación>_1.png, _2.png... (mismo encuadre que los retratos). Se usan
+--     solas si existen: entra (asoma por la esquina), respira (en reposo), parpadea, habla (boca, mientras escribe),
+--     mirada (mira mal a Milo), abrazo (posesiva), corazones (ojos de corazón), carta (saca su carta y te la da), beso,
+--     risa, despide (adiós con la mano) y sale (se va por la esquina). Cada frase dice qué animación lleva (anim).
 --   * Se recuerda en app.data.tsukiko.intro. Solo offline (en Vesperial Online la colección la lleva el servidor).
 --   M.maybeStart(app)   desde el menú: la lanza si toca
 --   M.start(app)        la lanza ya (Ayuda > «Conocer a Tsukiko», pruebas)
@@ -19,12 +23,13 @@ local BOX, EDGE, INK = {.13, .03, .08}, {.62, .24, .78}, {1, .90, .96}
 
 -- Lo que dice. face = expresión; milo = true: mira a Milo (él se asusta).
 M.LINES = {
-    {face = "feliz", t = "Por fin te encuentro. Llevaba muchísimo tiempo mirándote... desde aquí, desde la esquina. Siempre."},
-    {face = "yandere", milo = true, t = "Y tú, bufón... ¿qué haces ahí sentado en MI título? Bájate. Ahora."},
-    {face = "posesiva", t = "No vuelvas a hablar con él. Ni con él ni con nadie. Eres mío. Mío y de nadie más."},
-    {face = "enamorada", t = "Toma, mi carta. Así me llevas contigo a todas las partidas... y yo te veo siempre. Siempre, siempre."},
-    {face = "picara", gift = true, t = "Ah, y si te pillo charlando con ese payaso... lo sabré. Yo siempre lo sé."},
+    {face = "feliz", anim = "corazones", t = "Por fin te encuentro. Llevaba muchísimo tiempo mirándote... desde aquí, desde la esquina. Siempre."},
+    {face = "yandere", anim = "mirada", milo = true, t = "Y tú, bufón... ¿qué haces ahí sentado en MI título? Bájate. Ahora."},
+    {face = "posesiva", anim = "abrazo", t = "No vuelvas a hablar con él. Ni con él ni con nadie. Eres mío. Mío y de nadie más."},
+    {face = "enamorada", anim = "carta", t = "Toma, mi carta. Así me llevas contigo a todas las partidas... y yo te veo siempre. Siempre, siempre."},
+    {face = "picara", anim = "beso", gift = true, t = "Ah, y si te pillo charlando con ese payaso... lo sabré. Yo siempre lo sé."},
 }
+M.FPS = 8   -- fotogramas por segundo de sus animaciones
 
 local imgs = {}
 local function load(p)
@@ -43,6 +48,30 @@ end
 local function portrait(face)
     return load("art/ui/tsukiko/" .. face .. ".png") or load("art/ui/tsukiko/neutra.png")
         or load("art/blackcard/s4_tsukiko/figura_" .. face .. ".png") or load("art/blackcard/s4_tsukiko/figura_neutra.png")
+end
+
+-- Fotogramas de una animación (art/ui/tsukiko/anim/<nombre>_1.png, _2.png...): lista de imágenes o nil si no hay.
+local animCache = {}
+local function frames(name)
+    local f = animCache[name]
+    if f == nil then
+        f = {}
+        for i = 1, 24 do
+            local im = load("art/ui/tsukiko/anim/" .. name .. "_" .. i .. ".png")
+            if not im then break end
+            f[#f + 1] = im
+        end
+        if #f == 0 then f = false end
+        animCache[name] = f
+    end
+    return f or nil
+end
+-- Fotograma de una animación: en bucle (t en segundos) o por avance (k = 0..1, para entrar, salir y dar la carta).
+local function frameAt(name, t, k)
+    local f = frames(name)
+    if not f then return nil end
+    if k then return f[math.max(1, math.min(#f, math.floor(k * #f) + 1))] end
+    return f[math.floor(t * M.FPS) % #f + 1]
 end
 
 local function mem(app)
@@ -121,7 +150,17 @@ function M.start(app)
         T.fill({.05, 0, .04}, .35 * k)
         -- retrato asomando por la esquina, con respiración
         local face = L.face
-        local im = portrait(face)
+        -- animación que toca: entrar / salir por la esquina > dar la carta > hablando > la de la frase > respirar;
+        -- de vez en cuando parpadea. Sin fotogramas, su retrato fijo de esa expresión.
+        local im
+        local typing0 = (now - st.tt) * 40 < (utf8 and utf8.len(L.t) or #L.t)
+        if kin < 1 then im = frameAt("entra", now, kin)
+        elseif st.leave then im = frameAt("sale", now, kout) or frameAt("despide", now - st.leave)
+        elseif st.gift then im = frameAt("carta", now, math.min(1, (now - st.gift) / .8)) end
+        if not im and typing0 and motion then im = frameAt(L.anim .. "_habla", now - st.tt) or frameAt("habla", now - st.tt) end
+        if not im and motion and (now * 1.3) % 4 < .2 then im = frameAt("parpadea", now, ((now * 1.3) % 4) / .2) end
+        if not im then im = (motion and frameAt(L.anim or "respira", now - st.tt)) or (motion and frameAt("respira", now)) or nil end
+        im = im or portrait(face)
         local px, py = T.X1 - 40 + (1 - k) * 420, T.Y1 + 10
         local breath = motion and (1 + .012 * math.sin(now * 2)) or 1
         if im then
