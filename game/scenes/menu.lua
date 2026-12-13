@@ -277,6 +277,12 @@ function S.draw(app)
             T.spaced("Online", rect.x, ly0 + h * s - 4 + (1 - ok) * 10, "display", 26, T.gold, rect.w, "center", .5, IS and ok or lk)
         end
         g.pop()
+        -- Milo separado del logo (ui/milomenu.lua): se pinta aparte, sentado en la R, con sus caras (sonrojado con el ratón)
+        local MM = require("ui.milomenu")
+        local miloApart = newLogo and app.mode ~= "online" and MM.available()
+        if miloApart and not (IS and IS.logo < 1) then
+            MM.draw(app, Z.menuLogo, IS and math.min(1, (IS.logoT or 0) * 3) or 1)
+        end
         -- Milo, sentado en la R del logo: se le puede pulsar para hablar con él (ui/milochat.lua)
         if newLogo and not IS and not app.modal and not app.guide then
             local MC = require("ui.milochat")
@@ -426,6 +432,8 @@ function S.draw(app)
     end
     T.gAlpha = oldGA
     if OM then OM.overlay(app) end
+    -- Tsukiko se presenta una vez y te da su carta (ui/tsukiko.lua); nunca durante la intro del arranque
+    if not IS then pcall(require("ui.tsukiko").maybeStart, app) end
 end
 
 function S.confirmModal(app, title, body, yes)

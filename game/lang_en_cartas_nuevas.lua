@@ -404,6 +404,14 @@ return {
     ["Bajo tu mano ves cuántas cartas llevas y cuántas caben (p. ej. 7/12). Hay cartas que suben ese máximo (+1, +2 o x2). No hay tope y los x2 se acumulan."] = "Under your hand you see how many cards you hold and how many fit (e.g. 7/12). Some cards raise that maximum (+1, +2 or x2). There is no cap and x2 effects stack.",
     ["Se activa cuando esta criatura mata a otra (atacando, defendiendo o con su efecto), no con tus hechizos."] = "Triggers when this creature kills another (attacking, defending or with its effect), not with your spells.",
     ["Mientras Milo esté delante: no ataca, no activa sus efectos de cada turno ni da bonus a otras. Sus efectos al entrar y al morir sí funcionan."] = "While Milo is in front: it doesn't attack, its each-turn effects don't trigger and it gives no bonuses. Its on-enter and on-death effects still work.",
+    ["Mientras tenga delante a quien la sedujo (Milo, Tsukiko): no ataca, no activa sus efectos de cada turno ni da bonus a otras. Sus efectos al entrar y al morir sí funcionan."] = "While whoever seduced it (Milo, Tsukiko) is in front: it doesn't attack, its each-turn effects don't trigger and it gives no bonuses. Its on-enter and on-death effects still work.",
+    -- Tsukiko (BlackCard) y el Veneno
+    ["Tsukiko"] = "Tsukiko",
+    ["Veneno"] = "Venom",
+    ["La criatura que enamora queda Envenenada."] = "The creature it seduces becomes Poisoned.",
+    ["Envenenada"] = "Poisoned",
+    ["Pierde 1 de vida al empezar cada turno de su dueño, hasta morir. No se cura: sigue aunque deje de estar Enamorada o la que la envenenó muera."] = "Loses 1 health at the start of each of its owner's turns until it dies. It can't be cured: it goes on even if it stops being Smitten or whoever poisoned it dies.",
+    ["¿A quién mirabas? Da igual. Ya no vas a mirar a nadie más."] = "Who were you looking at? Never mind. You won't be looking at anyone else again.",
     ["Fila 2"] = "Row 2",   -- aviso flotante al dar Fila 2
     -- Descripciones acortadas
 }

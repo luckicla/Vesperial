@@ -37,10 +37,11 @@ C.keywords.gambler = {name="Apostador", text="Gana +1 de ataque por cada baza de
 C.keywords.pot = {name="Rico", text="Gana +1/+1 por cada 20 fichas (hasta +5). Solo en Vesperial (offline)."}
 C.keywords.tempered = {name="Forjado", text="Cada Equipo que lleve le da +1/+1 extra."}
 C.keywords.seduce = {name="Seducir", text="La criatura enemiga de enfrente queda Enamorada."}
+C.keywords.venom = {name="Veneno", text="La criatura que enamora queda Envenenada."}
 C.keywords.disdain = {name="Rebote", text="El primer hechizo rápido o de un solo uso que le lance el rival no le hace nada y vuelve a su mano."}
 -- Sketch (BlackCard): única carta con Impresión
 C.keywords.print = {name="Impresión", text="En cuanto tiene una criatura enfrente, la copia entera (mejoras, equipos y Refuerzos incluidos) con 1 de vida, gana Prisa y ataca al momento, aunque no sea tu turno. No copia a otro Sketch."}
-for _, k in ipairs({"bloodthirst","hoard","gambler","pot","tempered","seduce","disdain","print"}) do C.keywordOrder[#C.keywordOrder+1] = k end
+for _, k in ipairs({"bloodthirst","hoard","gambler","pot","tempered","seduce","venom","disdain","print"}) do C.keywordOrder[#C.keywordOrder+1] = k end
 -- Términos de la Casa de Eclipse (no son palabras clave de criatura: se explican en la ayuda de la carta que los usa).
 C.terms = {
     foresee = {name="Adivina", text="Adivina N: miras las N primeras cartas de tu mazo, coges la más cara y las demás van al fondo del mazo."},
@@ -67,8 +68,9 @@ C.terms.overflow = {name="Mano llena", text="Activo con 8 o más cartas en la ma
 C.terms.scarce = {name="Mano vacía", text="Activo con 4 o menos cartas en la mano."}
 C.terms.handmax = {name="Mano máxima", text="Bajo tu mano ves cuántas cartas llevas y cuántas caben (p. ej. 7/12). Hay cartas que suben ese máximo (+1, +2 o x2). No hay tope y los x2 se acumulan."}
 C.terms.onkill = {name="Al matar", text="Se activa cuando esta criatura mata a otra (atacando, defendiendo o con su efecto), no con tus hechizos."}
-C.terms.enamored = {name="Enamorada", text="Mientras Milo esté delante: no ataca, no activa sus efectos de cada turno ni da bonus a otras. Sus efectos al entrar y al morir sí funcionan."}
-for _, k in ipairs({"colossus","formation","bet","stake","overflow","scarce","handmax","onkill","enamored"}) do C.termOrder[#C.termOrder+1] = k end
+C.terms.enamored = {name="Enamorada", text="Mientras tenga delante a quien la sedujo (Milo, Tsukiko): no ataca, no activa sus efectos de cada turno ni da bonus a otras. Sus efectos al entrar y al morir sí funcionan."}
+C.terms.poisoned = {name="Envenenada", text="Pierde 1 de vida al empezar cada turno de su dueño, hasta morir. No se cura: sigue aunque deje de estar Enamorada o la que la envenenó muera."}
+for _, k in ipairs({"colossus","formation","bet","stake","overflow","scarce","handmax","onkill","enamored","poisoned"}) do C.termOrder[#C.termOrder+1] = k end
 
 -- type: "unit" o "spell".
 -- target (hechizos): none, enemy_any (criatura enemiga o rival), enemy_unit, ally_unit, any_unit.
@@ -969,6 +971,13 @@ local list = {
     -- BLACKCARD · Jester (categoría interna: no enseña su rareza, marco negro y sorteo propio, muy raro)
     {id="s4_jester", name="Milo", type="unit", cost=3, atk=1, hp=1, kw={seduce=true, haste=true, disdain=true}, rar=3, black=true, suit=4, index=0, artOf="s4_7", terms={"enamored"},
         flavor="Me has encontrado. Úsame con cariño."},
+    -- BLACKCARD · Tsukiko (súcubo yandere y tahúr): enamora como Milo y, además, envenena (Envenenada: -1 de vida cada turno hasta
+    -- morir). Te la da ella al empezar a jugar (ui/tsukiko.lua). Solo en el juego normal. Ilustración: art/blackcard/s4_tsukiko/.
+    {id="s4_tsukiko", name="Tsukiko", type="unit", cost=4, atk=2, hp=3, kw={seduce=true, venom=true}, rar=3, black=true, suit=1, index=0,
+        artOf="s1_7", offlineOnly=true, terms={"enamored", "poisoned"},
+        -- marco «negro amatista»: negro con tinte violeta y filo lavanda (ui/cardview.lua, frameColors)
+        frame={tint={.28, .23, .52}, dark={.03, .02, .05}, edge={.69, .66, .93}},
+        flavor="¿A quién mirabas? Da igual. Ya no vas a mirar a nadie más."},
     -- BLACKCARD · Sketch: copia la criatura de enfrente (Impresión, logic/fight.lua F.sketchScan). Solo en el juego normal.
     -- En blanco: 1 de vida y sin ataque («-»). Carta de papel con su propio estilo (ui/sketchcard.lua).
     {id="s4_sketch", name="Sketch", type="unit", cost=3, atk=0, hp=1, kw={print=true}, rar=3, black=true, suit=2, index=0, artOf="s2_7",
