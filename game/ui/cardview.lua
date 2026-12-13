@@ -3582,7 +3582,7 @@ function V.card(id, up, x, y, w, o)
         -- milímetro y se inclina, se mueve y crece con ella (unitCard lo pasa en o.statusRing)
         if o.statusRing and not showBack then
             g.push(); g.translate(V.CW / 2, V.CH / 2)
-            V.statusRing(o.statusRing.effs, V.CW, V.CH, nil, 1, o.statusRing.love)
+            V.statusRing(o.statusRing.effs, V.CW, V.CH, nil, 1, o.statusRing.love, o.statusRing.rel)
             g.pop()
         end
         skipBadges = false
@@ -3673,7 +3673,10 @@ function V.unitCard(unit, atk, x, y, w, o)
     if unit.stun then ringEffs[#ringEffs + 1] = "stun" end
     if (o.love or 0) > .01 then ringEffs[#ringEffs + 1] = "love" end
     if unit.poison then ringEffs[#ringEffs + 1] = "poison" end
-    local ok, err = pcall(V.card, unit.id, unit.up, x, y, W, {statusRing = #ringEffs > 0 and {effs = ringEffs, love = o.love or 1} or nil, face = o.face, rot = rot, alpha = a, shadow = o.shadow, glow = o.glow, shadowDX = o.shadowDX, shadowDY = o.shadowDY, shadowA = o.shadowA,
+    -- el ratón respecto a la carta (para que el brillo del borde lo siga, como en la tienda)
+    local rel = nil
+    if #ringEffs > 0 and V.mx and V.my then rel = {(V.mx - x) / (W / 2), (V.my - y) / (W * 1.4 / 2)} end
+    local ok, err = pcall(V.card, unit.id, unit.up, x, y, W, {statusRing = #ringEffs > 0 and {effs = ringEffs, love = o.love or 1, rel = rel} or nil, face = o.face, rot = rot, alpha = a, shadow = o.shadow, glow = o.glow, shadowDX = o.shadowDX, shadowDY = o.shadowDY, shadowA = o.shadowA,
         glowPulse = o.glowPulse, flash = o.flash, foil = o.foil, cos = o.cos, prio = o.prio or o.hover, board = true, flip = flipX,
         hover = o.hover and true or false, hkey = "unit:" .. tostring(o.key or unit.uid or unit),
         dimK = (o.dim and .6 or 1) * (unit.stun and .78 or 1), tilt = o.tilt, outline = o.outline, outlineAlpha = o.outlineAlpha,
@@ -3833,7 +3836,7 @@ end
 -- Puntos del contorno de un rectángulo redondeado centrado en 0,0 (para V.glint desde fuera, p. ej. los huecos de la mesa).
 function V.rectPoints(w, h, rad, n) return ringPoints(w, h, rad, n or 160) end
 
-function V.statusRing(effs, W, h, P, a, loveK)
+function V.statusRing(effs, W, h, P, a, loveK, rel)
     local t = V.animTime() or 0
     local n = #effs
     -- pegado al marco de la carta: mismo tamaño y mismas esquinas que su contorno (un pelo por fuera)
@@ -3874,12 +3877,32 @@ function V.statusRing(effs, W, h, P, a, loveK)
             else
                 g.setLineWidth(W * .018); T.color(st.col, .95 * al); g.line(seg)
             end
-            -- destello de luz que recorre el filo, despacio y con el reloj real (el del combate va a x2/x3)
-            local rt = love.timer.getTime()
-            for sp = 0, (n == 1 and 1 or 0) do
-                local head = (rt * .09 + sp * .5 + i * .23) % 1
-                V.glint(seg, head, .28, st.glow, W * .03, (.7 + .3 * pump) * al)
+            -- brillo que sigue al ratón, como la luz de las cartas de la tienda: se enciende el tramo del borde que mira
+            -- hacia el ratón (más cuanto más cerca); sin ratón, una luz suave que se mueve muy despacio
+            local mx, my, near
+            if rel then
+                local L = math.sqrt(rel[1] * rel[1] + rel[2] * rel[2])
+                if L > 1e-3 then mx, my = rel[1] / L, rel[2] / L end
+                near = math.max(0, math.min(1, 1.7 - L * .55))
             end
+            if not mx then
+                local rt = love.timer.getTime() * .25
+                mx, my, near = math.cos(rt), math.sin(rt), .25
+            end
+            local mode2 = g.getBlendMode()
+            g.setBlendMode("add")
+            for k = 1, #seg / 2 - 1 do
+                local x1, y1, x2, y2 = seg[k * 2 - 1], seg[k * 2], seg[k * 2 + 1], seg[k * 2 + 2]
+                local ux, uy = (x1 + x2) / W, (y1 + y2) / h          -- punto del borde, en -1..1
+                local dot = math.max(0, ux * mx + uy * my) / math.max(.6, math.sqrt(ux * ux + uy * uy))
+                local wgt = dot ^ 5 * (.25 + .75 * near) * (.85 + .3 * pump)
+                if wgt > .02 then
+                    g.setLineWidth(W * .055); T.color(st.glow, .22 * wgt * al); g.line(x1, y1, x2, y2)
+                    g.setLineWidth(W * .022); T.color(st.glow, .8 * wgt * al); g.line(x1, y1, x2, y2)
+                    g.setLineWidth(W * .008); T.color({1, 1, 1}, .65 * wgt * al); g.line(x1, y1, x2, y2)
+                end
+            end
+            g.setBlendMode(mode2)
         end
     end
     g.setBlendMode(mode)

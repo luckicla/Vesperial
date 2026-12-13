@@ -974,6 +974,7 @@ function S._pending(uid, target, inst)
 end
 -- Reparte la mano de salida desde el mazo: cada carta espera su turno encima del mazo (v.hold) y sale con su sonido.
 function S.dealOpening()
+    app.lowHp = 0   -- (al entrar al combate el fondo empieza sin el rojo de poca vida; se recalcula enseguida)
     for i, inst in ipairs(f.p.hand) do
         local v = visOf(inst.uid, 98, 660, .36)
         v.x, v.y, v.s, v.r = 98, 660, .36, 0
@@ -1136,6 +1137,15 @@ local function finishFight()
 end
 
 function S.update(a, dt)
+    -- poca vida: aviso al fondo (ui/backdrop.lua tiñe de rojo y late despacio); desde el 35 % de vida, a tope al 10 %
+    do
+        local me = f and f.p
+        local k = 0
+        if me and me.hp and me.max and me.max > 0 and not f.outcome then
+            k = math.max(0, math.min(1, (.35 - me.hp / me.max) / .25))
+        end
+        app.lowHp = (app.lowHp or 0) + (k - (app.lowHp or 0)) * math.min(1, love.timer.getDelta() * 2)
+    end
     if view.hitstop and app.t < view.hitstop then return end
     X.update(view.fx, dt)
     -- Corrutina de acciones.

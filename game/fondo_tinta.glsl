@@ -49,8 +49,10 @@ LP vec4 effect(LP vec4 tint, Image tex, LP vec2 st, LP vec2 screen) {
   float org = smoothstep(0., 1., uOrder);
   vec2 pp = mix(p, pw, org * .8);
   float sc = mix(1.6, .95, org);
-  vec2 q = vec2(fbm(pp * sc + vec2(0., -t * .35)), fbm(pp * sc + vec2(5.2, 1.3) + vec2(t * .2, -t * .25)));
-  vec2 rr = vec2(fbm(pp * sc * 1.35 + 3.2 * q + vec2(1.7, 9.2) + t * .1), fbm(pp * sc * 1.35 + 3.2 * q + vec2(8.3, 2.8) - t * .08));
+  // (la tinta cambia de forma casi en el sitio: desplazamientos internos muy pequeños, sin deslizarse hacia los lados;
+  // el movimiento grande es el giro, uSpin, y el latido)
+  vec2 q = vec2(fbm(pp * sc + vec2(sin(t * .3) * .25, cos(t * .23) * .25)), fbm(pp * sc + vec2(5.2, 1.3) + vec2(cos(t * .27) * .25, sin(t * .19) * .25)));
+  vec2 rr = vec2(fbm(pp * sc * 1.35 + 3.2 * q + vec2(1.7, 9.2) + t * .04), fbm(pp * sc * 1.35 + 3.2 * q + vec2(8.3, 2.8) - t * .035));
   float f = fbm(pp * sc * 1.1 + mix(3.4, 4.6, org) * rr);
   float field = f;
   float tt2 = smoothstep(-.15, 1.15, field);
