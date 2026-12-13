@@ -98,7 +98,8 @@ local function smooth(k) k = math.max(0, math.min(1, k)); return k * k * (3 - 2 
 
 -- Imagen en 9 trozos (esquinas de c px sin estirar; bordes y centro estirados) cubriendo (x, y, w, h).
 local quads = {}
-local function nine(im, x, y, w, h, c, a)
+-- cs: tamaño de la esquina en pantalla (por defecto, el de la imagen limitado por la caja)
+local function nine(im, x, y, w, h, c, a, cs0)
     local iw, ih = im:getDimensions()
     local q = quads[im]
     if not q then
@@ -110,7 +111,7 @@ local function nine(im, x, y, w, h, c, a)
         quads[im] = q
     end
     local s = math.min(1, h / (2 * c + 8), w / (2 * c + 8))   -- cajas pequeñas: esquinas más pequeñas
-    local cs = c * s
+    local cs = math.min(cs0 or c * s, h / 2, w / 2)
     local dx, dy = {x, x + cs, x + w - cs}, {y, y + cs, y + h - cs}
     local dw, dh = {cs, w - 2 * cs, cs}, {cs, h - 2 * cs, cs}
     local sw, sh = {c, iw - 2 * c, c}, {c, ih - 2 * c, c}
@@ -121,13 +122,24 @@ local function nine(im, x, y, w, h, c, a)
         g.draw(im, q[n], dx[i], dy[j], 0, dw[i] / sw[i], dh[j] / sh[j])
     end end
 end
--- (las imágenes de caja y botón de ChatGPT eran de poca resolución y se veían estiradas: se dibujan por código)
-M.BOX_IMG, M.BTN_IMG, M.CORNER = nil, nil, 96
+-- Arte de ChatGPT (art/ui/tsukiko/): caja, placa del nombre, botones y marco de las respuestas, con los adornos solo en
+-- las esquinas y el centro liso para estirarlos en 9 trozos; bordes morados tirando a negro.
+M.BOX_IMG, M.BTN_IMG, M.CORNER = "art/ui/tsukiko/caja_dialogo.png", "art/ui/tsukiko/boton_respuesta.png", 150
+M.BTN_HOVER = "art/ui/tsukiko/boton_respuesta_hover.png"
+M.PLATE_IMG = "art/ui/tsukiko/placa_nombre.png"
+M.OPTS_IMG = "art/ui/tsukiko/marco_respuestas.png"
 
 -- Cuadro de diálogo de Tsukiko: con art/ui/tsukiko/caja_dialogo.png si existe (en 9 trozos); si no, dibujado: granate, borde
 -- morado doble, espinas en las esquinas y candado de corazón arriba.
 local function box(app, x, y, w, h, a)
-    -- sombra suave
+    local im = M.BOX_IMG and load(M.BOX_IMG)
+    if im then
+        -- sombra suave debajo y la caja de ChatGPT en 9 trozos (esquinas con filigrana a 58 px)
+        for i = 3, 1, -1 do T.rrect(x - i * 3 + 4, y - i * 3 + 8, w + i * 6, h + i * 6, 16 + i * 3, {0, 0, 0}, .10 * a) end
+        nine(im, x - 6, y - 6, w + 12, h + 12, M.CORNER, a, 58)
+        return
+    end
+    -- (sin imagen: dibujada) sombra suave
     for i = 3, 1, -1 do T.rrect(x - i * 3 + 4, y - i * 3 + 8, w + i * 6, h + i * 6, 16 + i * 3, {0, 0, 0}, .10 * a) end
     -- panel: ciruela muy oscura, casi opaca (se lee sobre cualquier cosa)
     T.rrect(x, y, w, h, 14, {.075, .025, .07}, .97 * a)
@@ -145,6 +157,13 @@ local function namePlate(x, y, a)
     local name = "Tsukiko"
     local tw = T.width(name, "serif", 22)
     local w, h = tw + 44, 34
+    local pim = M.PLATE_IMG and load(M.PLATE_IMG)
+    if pim then
+        w = tw + 64
+        nine(pim, x, y, w, h + 4, 70, a, (h + 4) / 2)
+        T.shadowText(name, x + 32, y + (h + 4 - T.font("serif", 22):getHeight()) / 2 - 1, "serif", 22, {1, .92, .98}, tw + 10, "left", a)
+        return
+    end
     local beat = 1
     T.rrect(x + 3, y + 5, w, h, 17, {0, 0, 0}, .35 * a)
     T.rrect(x, y, w, h, 17, {.36, .10, .40}, a)
@@ -156,16 +175,20 @@ end
 -- Botón de respuesta de Tsukiko (art/ui/tsukiko/boton_respuesta.png en 9 trozos, o dibujado), con hover que late.
 local function answer(app, id, label, x, y, w, h, a, fn)
     local over = T.inside(x, y, w, h, app.mx or -1, app.my or -1)
-    local im = M.BTN_IMG and load(M.BTN_IMG)
+    local im = over and M.BTN_HOVER and load(M.BTN_HOVER) or (M.BTN_IMG and load(M.BTN_IMG))
     local grow = over and 3 or 0
-    if im then nine(im, x - grow, y - grow, w + 2 * grow, h + 2 * grow, 40, a)
+    if im then nine(im, x - grow, y - grow, w + 2 * grow, h + 2 * grow, 60, a, (h + 2 * grow) * .5)
     else
         T.rrect(x - grow + 3, y - grow + 5, w + 2 * grow, h + 2 * grow, 12, {0, 0, 0}, .3 * a)
         T.rrect(x - grow, y - grow, w + 2 * grow, h + 2 * grow, 12, over and {.30, .08, .30} or {.10, .03, .09}, .97 * a)
         g.setLineWidth(2); T.rrect(x - grow, y - grow, w + 2 * grow, h + 2 * grow, 12, over and {1, .6, .9} or {.62, .32, .86}, a, "line"); g.setLineWidth(1)
         if over then T.icon("heart", x + 18, y + h / 2, 7, {1, .32, .62}, a) end
     end
-    T.shadowText(label, x + 34, y + h / 2 - 11, "serifR", 18, over and {1, 1, 1} or INK, w - 48, "left", a)
+    -- en una sola línea dentro del botón (después del corazón y antes del borde): si no cabe, letra más pequeña
+    local size, lw = 18, w - 34 - 28
+    while size > 12 and T.width(label, "serifR", size) > lw do size = size - 1 end
+    local fh = T.font("serifR", size):getHeight()
+    T.shadowText(label, x + 34, y + (h - fh) / 2, "serifR", size, over and {1, 1, 1} or INK, lw, "left", a)
     T.hit(app, x, y, w, h, fn, id)
 end
 
@@ -300,9 +323,11 @@ function M.start(app)
             return
         end
         -- cuadro de diálogo (a la izquierda del retrato) con su letra
-        local bw, pad = 600, 26
+        -- zona del texto: fuera de las filigranas de las esquinas (58 px) por los lados, y con aire arriba y abajo
+        local bw, pad, padY = 640, 62, 34
         local nl, lh = T.lines(L.t, "serifR", 20, bw - 2 * pad)
-        local bh = pad + 16 + nl * lh + 34 + pad * .5        -- texto (el nombre va en su placa) + fila de «clic para seguir»
+        local bh = padY + nl * lh + 16 + 30 + 18               -- texto + aire + fila de «clic para seguir» + margen de abajo
+        bh = math.max(bh, 2 * 58 + 20)                         -- nunca más baja que sus dos esquinas
         local bx = math.min(T.X0 + 70, px - 360 - bw) - (1 - k) * 60
         bx = math.max(T.X0 + 20, bx)
         local by = T.Y1 - bh - 44
@@ -326,7 +351,7 @@ function M.start(app)
         end
         -- con relieve: sombra oscura detrás de las letras para que se lea sobre cualquier fondo
         do
-            local tx, ty, tw = bx + pad, by + pad + 12, bw - 2 * pad
+            local tx, ty, tw = bx + pad, by + padY, bw - 2 * pad
             T.text(shown, tx + 2, ty + 3, "serifR", 20, {0, 0, 0}, tw, "left", .55 * k)            -- sombra
             for _, o in ipairs({{-1, 0}, {1, 0}, {0, -1}, {0, 1}, {-1, -1}, {1, 1}, {1, -1}, {-1, 1}}) do   -- contorno
                 T.text(shown, tx + o[1], ty + o[2], "serifR", 20, {.06, .01, .06}, tw, "left", .9 * k)
@@ -338,7 +363,12 @@ function M.start(app)
         if choosing then
             -- respuestas: botones encima del cuadro, entrando uno detrás de otro
             local bh2, gap = 44, 10
-            local oy = by - (#L.o * (bh2 + gap)) - 10
+            local oy = by - (#L.o * (bh2 + gap)) - 34
+            local mim = M.OPTS_IMG and load(M.OPTS_IMG)
+            if mim then
+                local e0 = smooth((now - st.tt - (utf8.len(L.t) or #L.t) / 40) / .25)
+                nine(mim, bx + 20, oy - 12, bw - 40, #L.o * (bh2 + gap) + 14, 110, k * e0, 40)
+            end
             for i, o in ipairs(L.o) do
                 local e = smooth((now - st.tt - (utf8 and utf8.len(L.t) or #L.t) / 40 - i * .08) / .25)
                 answer(app, "tsu_opt" .. i, o[1], bx + 40 + (1 - e) * 30, oy + (i - 1) * (bh2 + gap), bw - 80, bh2, k * e, function()
@@ -349,7 +379,7 @@ function M.start(app)
             end
         end
         if not typing and kin >= 1 and not choosing then
-            T.shadowText("clic para seguir", bx + bw - 200, by + bh - 30, "serifR", 15, {.95, .7, 1}, 176, "right", (.6 + .4 * math.sin(now * 5)) * k)
+            T.shadowText("clic para seguir", bx + bw - pad - 176, by + bh - 18 - 26, "serifR", 15, {.95, .7, 1}, 176, "right", (.6 + .4 * math.sin(now * 5)) * k)
         end
         if kin >= 1 and not st.leave and not choosing then T.hit(app, T.X0, T.Y0, T.X1 - T.X0, T.Y1 - T.Y0, advance, "tsu_next") end
     end

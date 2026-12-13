@@ -36,7 +36,8 @@ LP vec4 effect(LP vec4 tint, Image tex, LP vec2 st, LP vec2 screen) {
   // --- orden: el espacio se retuerce en remolino alrededor del centro (como el fondo antiguo) ---
   vec2 d0 = p0 - c;
   float r = length(d0);
-  float ang = atan(d0.y, d0.x) + uSpin + uSwirl * (1.35 * r + 1.7 * exp(-2.4 * r));
+  // (torsión suave: con la de antes el centro parecía un ojo de pez)
+  float ang = atan(d0.y, d0.x) + uSpin + uSwirl * (.55 * r + .45 * exp(-2.4 * r));
   vec2 pw = c + r * vec2(cos(ang), sin(ang));
   vec2 p = mix(p0, pw, uOrder);
 
@@ -45,7 +46,21 @@ LP vec4 effect(LP vec4 tint, Image tex, LP vec2 st, LP vec2 screen) {
   vec2 rr = vec2(fbm(p * 2.1 + 3.2 * q + vec2(1.7, 9.2) + t * .1), fbm(p * 2.1 + 3.2 * q + vec2(8.3, 2.8) - t * .08));
   float f = fbm(p * 1.7 + 3.4 * rr);
 
-  // (sin las formas de pintura del fondo antiguo: en combate la tinta solo se arremolina)
+  // --- la forma del primer fondo: pintura en remolino (iteración tipo Balatro) sobre las coordenadas retorcidas ---
+  // uOrder dice cuánto se organiza la masa en esa forma: sube y baja en ciclos (se organiza, se deshace y se vuelve a organizar)
+  if (uOrder > .01) {
+    vec2 uv = (pw - c) * 15.;
+    float tt = t * 2.;
+    vec2 uv2 = vec2(uv.x + uv.y);
+    for (int i = 0; i < 5; i++) {
+      uv2 += sin(max(uv.x, uv.y)) + uv;
+      uv += .5 * vec2(cos(5.1123314 + .353 * uv2.y + tt * .131121), sin(uv2.x - .113 * tt));
+      uv -= cos(uv.x + uv.y) - sin(uv.x * .711 - uv.y);
+    }
+    float paint = length(uv) * .035;
+    float pf = smoothstep(-.15, 1.15, paint * .9 + (f - .5) * .85);
+    f = mix(f, .12 + pf * .8, uOrder * .9);
+  }
 
   float body = smoothstep(.46, .66, f);
   float rim = 1. - smoothstep(0., .022 + .01 * uOrder, abs(f - .56));

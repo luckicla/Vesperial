@@ -396,10 +396,9 @@ local function onEvent(kind, d)
         local rar = C.byId[u.id].rarity or 1
         local rcol = C.rarities[rar] and C.rarities[rar].color or T.gold
         v.enter = {t0 = app.t, big = rar >= 3, col = rcol, rar = rar}
-        X.burst(fx, x, y + UH/2 - 10, {.85,.75,.6}, 16, 160, .5, 4)
-        X.burst(fx, x, y, suitCol(C.byId[u.id].suit), 12, 120, .6, 5)
-        X.anim(fx, "humo_blanco", x, y + UH/2 - 20, {size = 150, size1 = 210, life = .55, c = {.9, .88, .95}, a = .7})
-        if C.byId[u.id].token then X.anim(fx, "humo_blanco", x, y, {size = 170, size1 = 240, life = .6, a = .85}) end
+        -- al posarse: un golpecito de polvo corto y discreto (sin la nube de humo, que quedaba fea y duraba mucho)
+        X.burst(fx, x, y + UH/2 - 10, {.85,.75,.6}, 10, 120, .28, 3)
+        X.burst(fx, x, y, suitCol(C.byId[u.id].suit), 8, 100, .32, 4)
         if rar >= 3 then
             X.aura(fx, x, y, rcol, 120, .6)
             X.stars(fx, x, y, rcol, rar == 4 and 14 or 9, 110)

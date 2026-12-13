@@ -301,7 +301,7 @@ local function loadFile(path)
 end
 local function loadRecorded(name)
     local list = {}
-    for k = 1, 8 do
+    for k = 1, 16 do
         local base = "sfx/" .. name .. (k == 1 and "" or ("_" .. k))
         local src = loadFile(base .. ".ogg") or loadFile(base .. ".wav") or loadFile(base .. ".mp3")
         if src then list[#list+1] = src elseif k > 1 then break end
@@ -630,10 +630,18 @@ function A.play(name, volume, pitch)
     local rec = A.files[name]
     if volume and A.SFX_GAIN[name] then volume = volume * A.SFX_GAIN[name] end
     if rec and volume and volume > 0 then
-        local s = rec[love.math.random(#rec)]:clone()
-        s:setVolume(volume / 100)
-        -- variación leve de tono para que no suene siempre igual
-        pcall(s.setPitch, s, (pitch or 1) * (.96 + love.math.random() * .08))
+        -- nunca la misma variante dos veces seguidas
+        A.lastVar = A.lastVar or {}
+        local k = love.math.random(#rec)
+        if #rec > 1 and k == A.lastVar[name] then k = k % #rec + 1 end
+        A.lastVar[name] = k
+        local s = rec[k]:clone()
+        -- golpes: más variación de tono y de volumen para que no se sientan repetitivos; el resto, leve
+        local hitty = name == "hit" or name == "bighit"
+        local pv = hitty and (.88 + love.math.random() * .24) or (.96 + love.math.random() * .08)
+        local vv = hitty and (.85 + love.math.random() * .3) or 1
+        s:setVolume(volume / 100 * vv)
+        pcall(s.setPitch, s, (pitch or 1) * pv)
         s:play()
         return
     end
