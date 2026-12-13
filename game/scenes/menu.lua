@@ -494,9 +494,10 @@ end
 S.CREDITS = {
     {"Creado por", {"luckicla"}},
     {"Diseño, dirección y arte", {"luckicla"}},
-    {"Diseño de Milo y de Sketch", {"luckicla (bocetos originales)"}},
+    {"Diseño de Milo", {"luckicla (bocetos originales)"}},
+    {"Creadora de Sketch", {"Kilphys"}},
     {"Ilustraciones de las cartas especiales", {"Joana Margareta"}},
-    {"Arte adicional", {"ChatGPT (OpenAI), sobre los diseños de luckicla:", "Tsukiko, Milo sentado, Sketch detective y capas de paralaje"}},
+    {"Arte adicional", {"ChatGPT (OpenAI), sobre los diseños de luckicla y Kilphys:", "Tsukiko, Milo sentado, Sketch detective y capas de paralaje"}},
     {"Música", {"Menú: Rhythm Factory (mix 4)", "Batalla: Inflate Us (remix)", "Tienda: Bossa, de springyspringo", "Hoguera: timkahn (Freesound)",
         "Sketchbook · Unknown Lands · Workshop", "Forbidden Luxuries · Reverence"}},
     {"Efectos de sonido", {"Dragon Studio · Universfield (Pixabay)", "kwahmah_02 · 5ro4 (Freesound)", "Golpes: CGEffex, «Punch, slap, n' kick» (Freesound, CC BY 3.0)", "80 CC0 RPG SFX (OpenGameArt, CC0)", "Efectos originales creados con ChatGPT"}},
