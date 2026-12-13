@@ -112,6 +112,19 @@ FF.JESTER_MSGS = {
     "¿T-tú me has encontrado? ...No es que me alegre, ¿eh? Bueno, un poquito. Vale, mucho. Llévame contigo y no me sueltes.",
     "Mírate, con esas manos tan rápidas... Me has abierto y ya no hay vuelta atrás: soy todo tuyo. Trátame bien y te haré ganar, guapo.",
 }
+-- Cada Black dice lo suyo al salir del sobre (antes todas decían lo de Milo)
+FF.BLACK_MSGS = {
+    s4_tsukiko = {
+        "Por fin me has abierto :3 Ya no te vas a librar de mí. Nunca. Jamás. ¿A que es bonito? ;D",
+        "¿Me buscabas? Yo a ti llevo buscándote desde siempre B) Y si ese bufón se acerca... ya me encargo yo >:C",
+        "Mío. Eres mío. Que lo sepa todo el sobre, toda la mesa y todo el mundo :p",
+    },
+    s4_sketch = {
+        "Caso cerrado: te he encontrado yo a ti. Saca el lápiz, que vamos a copiar al primero que se nos ponga delante.",
+        "Hmm... huellas de sobre, papel recién abierto... Sí. Tú eres mi próximo cliente. Déjame dibujar.",
+        "No me mires así, que me borras. Ponme frente a quien quieras y te hago una copia que ni su madre distingue.",
+    },
+}
 local PINK = {1, .42, .76}
 
 local function easeOut(k) k = math.max(0, math.min(1, k)); return 1 - (1 - k) ^ 3 end
@@ -127,7 +140,9 @@ function FF.crazy(app, fx, st, x, y, w, o)
         dur = jester and 6.2 or (1.5 + .4 * I)}
     st.crazy = m
     if jester then
-        st.msg = FF.JESTER_MSGS[love.math.random(#FF.JESTER_MSGS)]
+        local list = (o and o.id and FF.BLACK_MSGS[o.id]) or FF.JESTER_MSGS
+        st.who = ({s4_tsukiko = "Tsukiko", s4_sketch = "Sketch"})[o and o.id or ""] or "Milo"
+        st.msg = list[love.math.random(#list)]
         st.msgAt = app.t + 1.4
     end
     x, y, w = x or 640, y or 360, w or 236
@@ -256,7 +271,7 @@ function FF.jesterPlate(app, st, x, y, w, a)
     T.rrect(bx, by, bw, bh, 12, {.06, .02, .08}, .94 * a)
     T.rrect(bx + .5, by + .5, bw - 1, bh - 1, 12, PINK, .9 * a, "line")
     T.star(bx + 22, by + 22, 6, PINK, a)
-    T.text("Milo", bx + 38, by + 10, "display", 20, PINK, bw - 60, "left", a)
+    T.text(st.who or "Milo", bx + 38, by + 10, "display", 20, PINK, bw - 60, "left", a)
     T.text(st.msg, bx + 18, by + 42, "body", 17, {1, .93, .97}, bw - 36, "left", a)
     return bh
 end

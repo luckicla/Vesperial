@@ -223,7 +223,10 @@ end
 -- Frase corta del Jester (texto flotante sobre su carta) con su cara; side = bando del Jester.
 local TSUKIKO = "s4_tsukiko"
 local function jesterSays(side, text, face, lane, id, col)
+    -- sin id: son frases de Milo, así que solo habla si Milo está en la mesa (antes las decía cualquier Black, como Sketch)
+    id = id or JESTER
     local u, l = blackOnBoard(side, id)
+    if not u then return end
     l = lane or l
     if not l then return end
     setFace(u and u.id or id or JESTER, side, face, 3.2)
@@ -338,7 +341,7 @@ local function onEvent(kind, d)
     if kind == "turn" then
         view.turnSide = d.side
         -- el Jester comenta cómo va el duelo (una vez cada dos turnos suyos)
-        if blackOnBoard(d.side) and f[d.side] then
+        if blackOnBoard(d.side, JESTER) and f[d.side] then
             view.jt = (view.jt or 0) + 1
             local own, foe = f[d.side], f[d.side == "p" and "e" or "p"]
             if view.jt % 2 == 1 and own.hp and foe.hp and own.hp ~= foe.hp then

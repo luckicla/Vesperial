@@ -271,9 +271,12 @@ function S.card(id, up, x, y, w, o)
     local app = rawget(_G, "VESPERAL")
     local px, py = 0, 0
     if app and app.mx then
-        local kx, ky = o.board and 600 or w * 1.5, o.board and 400 or w * 2
-        px = math.max(-1, math.min(1, (app.mx - x) / kx)) * (o.board and .6 or 1)
-        py = math.max(-1, math.min(1, (app.my - y) / ky)) * (o.board and .6 or 1)
+        -- (dentro del lienzo de la inclinación, x, y, w son los del lienzo: el parallax se mide desde su sitio real)
+        local rx, ry, rw = x, y, w
+        if o.parAt then rx, ry, rw = o.parAt[1], o.parAt[2], o.parAt[3] end
+        local kx, ky = o.board and 600 or rw * 1.5, o.board and 400 or rw * 2
+        px = math.max(-1, math.min(1, (app.mx - rx) / kx)) * (o.board and .6 or 1)
+        py = math.max(-1, math.min(1, (app.my - ry) / ky)) * (o.board and .6 or 1)
     end
     local function ox(d) return -px * d, -py * d end
     local function still() return 0, 0 end   -- marco, texto, gemas y libreta: quietos (solo tiemblan)

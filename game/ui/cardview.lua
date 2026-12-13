@@ -3387,8 +3387,22 @@ function V.card(id, up, x, y, w, o)
     o = o or {}
     -- Sketch (BlackCard): carta de papel dibujada a lápiz, en su propio módulo (ui/sketchcard.lua)
     if (id == "s4_sketch" or o.sketch) and not o.back and (o.flip or 1) > 0 then
-        -- la carta no flota: está quieta en idle y lo que se mueve es lo de dentro (líneas, letras, capas)
-        return require("ui.sketchcard").card(id, up, x, y, w, o)
+        -- la carta no flota: está quieta en idle y lo que se mueve es lo de dentro (líneas, letras, capas).
+        -- Al pasar el ratón se inclina como las demás: se pinta entera en el lienzo de la inclinación (drawTilted)
+        local SK = require("ui.sketchcard")
+        local h = w * V.CH / V.CW
+        local tx, ty, tk = tiltOf(o, id, x, y, w, h)
+        if tx and math.abs(o.flip or 1) > .98 then
+            local s = w / V.CW
+            local o2 = {}
+            for k2, v2 in pairs(o) do o2[k2] = v2 end
+            o2.rot, o2.alpha, o2.dimK, o2.dim = 0, 1, 1, nil
+            o2.parAt = {x, y, w}                 -- el parallax de sus capas, desde su sitio real en pantalla
+            local ok = drawTilted(function() SK.card(id, up, V.CW / 2, V.CH / 2, V.CW, o2) end,
+                x, y, o.rot or 0, s, s, tx, ty, math.min(1, tk), T.gAlpha * (o.alpha or 1), T.gDim * (o.dimK or (o.dim and .55 or 1)), o.gray, nil)
+            if ok then return end
+        end
+        return SK.card(id, up, x, y, w, o)
     end
     V.costOverride = o.cost   -- coste real (Colosos) en lugar del de la carta; lo lee badgeCtx
     LC.on = false

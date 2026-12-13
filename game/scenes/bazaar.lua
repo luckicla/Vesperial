@@ -1783,7 +1783,7 @@ local function onShown(app, o, c)
     local black = C.byId[c.id].black == true
     if c.foil or black then
         c.ffx = FF.reveal(app, S.fx, c.foil and c.foilStyle or "eclipse", c.drawX or STACK_X, c.drawY or STACK_Y, c.drawW or STACK_W)
-        FF.crazy(app, S.fx, c.ffx, c.drawX or STACK_X, c.drawY or STACK_Y, c.drawW or STACK_W, {jester = black})
+        FF.crazy(app, S.fx, c.ffx, c.drawX or STACK_X, c.drawY or STACK_Y, c.drawW or STACK_W, {jester = black, id = c.id})
     elseif c.full then app:play("chord", 1.12) end
     if c.new then app:play("ding", 1.5) end
     if lvl >= 2 then c.burstT0 = app.t end     -- explosión de luz (shader) al quedar a la vista
