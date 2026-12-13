@@ -38,7 +38,7 @@ LP vec4 effect(LP vec4 tint, Image tex, LP vec2 st, LP vec2 screen) {
   float r = length(d0);
   // sin torsión hacia el centro (parecía un ojo de pez gigante): el conjunto solo gira despacio, entero, con una
   // ondulación muy leve
-  float ang = atan(d0.y, d0.x) + uSpin + uSwirl * (.28 * r + .22 * exp(-2.4 * r));   // un poco de remolino, sin ojo de pez
+  float ang = atan(d0.y, d0.x) + uSpin + uSwirl * (.22 * r + .06 * exp(-2.4 * r));   // un poco de remolino, sin ojo de pez ni zoom en el centro
   vec2 pw = c + r * vec2(cos(ang), sin(ang));
   vec2 p = mix(p0, pw, uOrder);
 

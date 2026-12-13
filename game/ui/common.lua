@@ -471,10 +471,10 @@ function U.openDeck(app, opts)
                     glow=(a > .02 and cell.ok and opts.onPick) and T.gold or nil, glowPulse=a,
                     outline=a > .02 and T.gold or nil, outlineAlpha=.6 * a})
                 if #gr.idx > 1 then
-                    local bx, by = x + w / 2 - 6, yy - w * .7 + 6
-                    T.color({.08,.05,.1}, e); g.circle("fill", bx, by, 17, 24)
-                    T.color(T.gold, e); g.setLineWidth(2); g.circle("line", bx, by, 17, 24); g.setLineWidth(1)
-                    T.text("x" .. #gr.idx, bx - 17, by - 10, "display", 17, T.gold, 34, "center", e)
+                    -- el mismo contador que en el mazo (ui/deckview.lua): plaquita oscura abajo en el centro con «×n»
+                    local tx, ty = x - 26, yy + w * .7 - 4
+                    T.color({.03,.02,.05}, .95 * e); V.chamfer(tx, ty, 52, 18, 1, 3)
+                    T.text("×" .. #gr.idx, tx, ty + 1, "bold", 13, T.gold, 52, "center", e)
                 end
             end, zone)
             g.setScissor()
