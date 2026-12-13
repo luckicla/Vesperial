@@ -27,6 +27,7 @@ end
 
 -- botones que se pueden coger: los del menú («m_...») y los del panel de modos de Vesperal Online («mm_...», «mode_...»)
 function Gb.grabbable(id)
+    if id == "milo_chat" then return true end   -- Milo (ui/milomenu.lua): clic = hablar; mantener o arrastrar = cogerlo
     return type(id) == "string" and (id:match("^m_") or id:match("^mm_") or id:match("^mode")) and true or false
 end
 
@@ -120,6 +121,8 @@ function Gb.release(app, x, y, b)
 end
 
 function Gb.holding() return held ~= nil end
+-- ¿Tienes cogido (ya arrastrando) este elemento?
+function Gb.grabbing(key) return held ~= nil and held.key == key and held.grabbed == true end
 
 
 return Gb

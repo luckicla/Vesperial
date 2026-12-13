@@ -72,11 +72,44 @@ function M.draw(app, ml, k)
     local sc = hgt / ih
     local w = iw * sc
     local px, py = lx + lw * M.SEAT.x, ly + lh * M.SEAT.y     -- punto de apoyo (abajo, centro)
+    -- si te llevas el logo (ui/grab.lua), su asiento se va con él: Milo sale volando detrás, asustado y agitándose,
+    -- hasta que lo alcanza y se vuelve a sentar
+    local gx, gy, gr = ml.gx or 0, ml.gy or 0, ml.gr or 0
+    if gx ~= 0 or gy ~= 0 or gr ~= 0 then
+        -- el asiento gira con el logo alrededor de su centro
+        local cx, cy = ml.cx, ml.cy
+        local rx, ry = px - cx, py - cy
+        px = cx + rx * math.cos(gr) - ry * math.sin(gr) + gx
+        py = cy + rx * math.sin(gr) + ry * math.cos(gr) + gy
+    end
+    local ch = M.chase
+    if not ch or not motion then ch = {x = px, y = py, vx = 0, vy = 0, fly = 0}; M.chase = ch end
+    do
+        -- muelle con retraso: va detrás del asiento, con algo de inercia
+        local ax, ay = (px - ch.x) * 38 - ch.vx * 7.5, (py - ch.y) * 38 - ch.vy * 7.5
+        ch.vx, ch.vy = ch.vx + ax * dt, ch.vy + ay * dt
+        ch.x, ch.y = ch.x + ch.vx * dt, ch.y + ch.vy * dt
+        local far = math.sqrt((px - ch.x) ^ 2 + (py - ch.y) ^ 2) + math.sqrt(ch.vx ^ 2 + ch.vy ^ 2) * .08
+        ch.fly = ch.fly + (((far > 14) and 1 or 0) - ch.fly) * math.min(1, dt * (far > 14 and 10 or 3))
+        if ch.fly > .5 and not ch.flying then ch.flying = true; app:play("swoosh", 1.3) end
+        if ch.fly < .1 and ch.flying then ch.flying = nil; ch.landed = t end
+    end
+    local flyK = ch.fly
+    px, py = ch.x, ch.y - flyK * 8 * math.abs(math.sin(t * 14))   -- aletea al volar
+    -- a Milo solo también se le puede coger (ui/grab.lua, id «milo_chat»): se pone nerviosísimo, patalea y suda
+    local Gb = require("ui.grab")
+    local mgx, mgy, mgr = Gb.offset(app, "milo_chat", 0, 0, 0, 0, false)
+    local heldMe = Gb.grabbing("milo_chat")
+    if heldMe and not M.wasHeld then app:play(math.random() < .5 and "milo_quejido" or "milo_risita", 1.15) end
+    if not heldMe and M.wasHeld then M.dropT = t end
+    M.wasHeld = heldMe
+    M.heldK = (M.heldK or 0) + (((heldMe or math.abs(mgx) + math.abs(mgy) > 6) and 1 or 0) - (M.heldK or 0)) * math.min(1, dt * 10)
+    px, py = px + mgx, py + mgy
     local x0, y0 = px - w / 2, py - hgt
     local over = not app.modal and T.inside(x0, y0, w, hgt, app.mx or -1, app.my or -1)
     hoverK = hoverK + ((over and 1 or 0) - hoverK) * math.min(1, dt * 8)
     -- expresión: asustado (Tsukiko le mira mal) > hablando > sonrojado (ratón encima) > neutra
-    local scared = app.miloScared and t - app.miloScared < 2.2
+    local scared = (app.miloScared and t - app.miloScared < 2.2) or (M.chase and M.chase.fly > .3) or (M.heldK or 0) > .3
     local face = "neutra"
     if scared then face = "asustada"
     elseif talking(app) and motion and math.floor(t * 9) % 2 == 0 then face = "habla"
@@ -85,7 +118,20 @@ function M.draw(app, ml, k)
     -- respiración y balanceo; un saltito y temblor si se asusta; aparece cayendo un poco
     local breath = motion and (1 + .014 * math.sin(t * 2.1)) or 1
     local sway = motion and math.sin(t * .9) * .025 or 0
-    local shake = (scared and motion) and math.sin(t * 60) * 2.5 * math.max(0, 1 - (t - app.miloScared) / 1.2) or 0
+    local shake = (scared and motion and app.miloScared) and math.sin(t * 60) * 2.5 * math.max(0, 1 - (t - app.miloScared) / 1.2) or 0
+    -- volando: se inclina hacia donde va, agita brazos (se balancea rápido) y patalea; al aterrizar, un botecito
+    if M.chase and motion then
+        sway = sway + M.chase.fly * (math.max(-.5, math.min(.5, M.chase.vx * .0025)) + math.sin(t * 22) * .12) + (gr or 0)
+        if M.chase.landed and t - M.chase.landed < .35 then breath = breath * (1 - .08 * math.sin((t - M.chase.landed) / .35 * math.pi)) end
+    end
+    -- cogido: tiembla, patalea (balanceo rápido) y se estira un poco colgando; al soltarlo, rebote
+    local hk = M.heldK or 0
+    if hk > .01 and motion then
+        shake = shake + math.sin(t * 55) * 2.2 * hk
+        sway = sway + (math.sin(t * 17) * .16 + (mgr or 0)) * hk
+        breath = breath * (1 + .05 * hk)
+    end
+    if M.dropT and t - M.dropT < .4 and motion then breath = breath * (1 - .1 * math.sin((t - M.dropT) / .4 * math.pi)) end
     local hop = (over and motion) and -3 * math.abs(math.sin(t * 6)) or 0
     local drop = (1 - k) * -30
     g.push()
@@ -103,6 +149,17 @@ function M.draw(app, ml, k)
         g.setBlendMode(mode)
     end
     g.pop()
+    -- gotas de sudor mientras lo tienes cogido
+    if hk > .05 and motion then
+        for i = 1, 3 do
+            local ph = (t * 1.6 + i / 3) % 1
+            local sx2 = px + (i == 2 and -1 or 1) * w * (.22 + .06 * i) + (i == 2 and -1 or 1) * ph * 18
+            local sy2 = y0 + hgt * .18 + ph * ph * 40
+            T.color({.55, .8, 1}, hk * k * (1 - ph) * .9)
+            g.circle("fill", sx2, sy2, 3.2)
+            g.polygon("fill", sx2 - 2.6, sy2 - 1, sx2 + 2.6, sy2 - 1, sx2, sy2 - 7)
+        end
+    end
     -- corazoncitos que suben al pasar el ratón
     if hoverK > .05 and motion then
         for i = 1, 4 do

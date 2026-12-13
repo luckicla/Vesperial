@@ -405,9 +405,10 @@ function Z.startIntro(app)
     ev(.12, function() playSfx(app, "whoosh") end)
     ev(TI.hit, function() playSfx(app, "thud"); hit(app, 14, .35); dust(app, CX, CY, 40, 380, .9, 6); FX.ring(fxOf(app), CX, CY, 150, GOLD2, .6) end)
     ev(TI.irisA, function() playSfx(app, "slide") end)
-    ev(TI.charge, function() playSfx(app, "reveal_charge") end)
+    -- (el sonido de carga sobra cuando la carga la lleva la música del menú)
+    if not it.music then ev(TI.charge, function() playSfx(app, "reveal_charge") end) end
     Z.intro.motes = newMotes(TI.moteA, TI.brk - .06, 34)
-    ev(TI.brk - .65, function() playSfx(app, "reveal_charge", 1.25) end)
+    if not it.music then ev(TI.brk - .65, function() playSfx(app, "reveal_charge", 1.25) end) end
     if it.music then
         -- carga larga: el sello se va agrietando a tirones cada vez más fuertes hasta reventar con la música
         local n = math.floor((BRK - 1.6) / .9)

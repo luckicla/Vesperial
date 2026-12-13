@@ -181,6 +181,10 @@ function S.draw(app)
             -- guardián y élite: el mismo marco que en el combate (roundPortrait con su corona), que ya lleva su sombra suave
             local foe = (n.type == "boss" or n.type == "elite") and n.enemy and K.enemyById[n.enemy] or nil
             local portrait = foe and (foe.portrait or (not foe.mod and ("art/retratos/" .. (foe.face or foe.id) .. ".png")) or nil)
+            -- lo que no puedes elegir ahora (ni lo ya recorrido) va del todo en gris, para no confundirlo con lo disponible
+            local grayNode = not can and not visited and not S.peek and not revealAll
+            local graySh = grayNode and V.grayShader and V.grayShader() or nil
+            if graySh then graySh:send("amt", 1); g.setShader(graySh) end
             if not (foe and not fogNode) then
                 -- sombra suave abajo a la derecha (como en las cartas y los paneles)
                 T.softShadow(sx, sy, rr + 2 * P, (past and .3 or .5))
@@ -215,6 +219,7 @@ function S.draw(app)
                 end
                 T.icon(icons[n.type], qx, qy, r * .55 * scale, col, past and .35 or (can and 1 or .75))
             end
+            if graySh then g.setShader() end
             if visited then V.pixelGem(qx + rr * .75, qy - rr * .75, P, T.gold) end
             if popped then g.pop(); T.gAlpha = oldGA end
             if over then hovered = n end

@@ -170,12 +170,15 @@ local function answer(app, id, label, x, y, w, h, a, fn)
     T.hit(app, x, y, w, h, fn, id)
 end
 
+-- Versión de la presentación: subirla hace que se vuelva a ver una vez (con arte o diálogos nuevos)
+M.INTRO_V = 2
+
 function M.start(app)
     if app.modal then return false end
     local st = {i = 1, tt = app.t, t0 = app.t}
     local m = {tsukiko = true}
     local function close()
-        mem(app).intro = true
+        mem(app).intro = M.INTRO_V
         pcall(function() app:save() end)
         if app.modal == m then app.modal = nil end
     end
@@ -183,7 +186,7 @@ function M.start(app)
         local col = app.data.collection or {}
         app.data.collection = col
         if (col[M.CARD] or 0) == 0 then col[M.CARD] = 1 end
-        mem(app).intro = true
+        mem(app).intro = M.INTRO_V
         pcall(function() app:save() end)
         st.gift = app.t
         app:play("rare", .9); app:play("chord", .85); app:play("tsukiko_risa_dulce")
@@ -333,7 +336,7 @@ end
 local idleSince
 function M.maybeStart(app)
     if app.mode == "online" or not app.data then return end
-    if mem(app).intro then return end
+    if mem(app).intro == M.INTRO_V then return end   -- (al subir M.INTRO_V vuelve a salir una vez)
     local o = app.data.options or {}
     if not o.milo_intro or app.modal or app.guide or app.trans then idleSince = nil; return end
     idleSince = idleSince or app.t

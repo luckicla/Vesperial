@@ -238,6 +238,7 @@ function S.draw(app)
         do
             local Gb = require("ui.grab")
             local gx, gy, gr = Gb.offset(app, "logo", lx + lpx, ly0 + lpy, w * s, h * s, Gb.on(app))
+            Z.menuLogo.gx, Z.menuLogo.gy, Z.menuLogo.gr = gx, gy, gr   -- Milo persigue al logo si te lo llevas (ui/milomenu.lua)
             if gx ~= 0 or gy ~= 0 or gr ~= 0 then
                 g.translate(gx, gy)
                 g.translate(lcx, lcy); g.rotate(gr); g.translate(-lcx, -lcy)

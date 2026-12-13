@@ -68,14 +68,14 @@ LP vec4 effect(LP vec4 tint, Image tex, LP vec2 st, LP vec2 screen) {
   col = mix(col, uC2, body * .9);
   col = mix(col, uC0, smoothstep(.72, .9, f) * .55);
   col += uC2 * fil * .35 * (1. - body);
-  col += uGold * rim * (.28 + .10 * uHit);
+  col += uGold * rim * .28;
 
   // luz central que late con el bombo y los golpes; onda de luz (uPulse)
   float cl = exp(-r * r * 5.);
-  col += mix(uC2, uGold, .5) * cl * (.08 * uPump + .08 * uHit);
+  // (sin luz central: quedaba rara)
   if (uPulse > .001) {
     float ring = exp(-pow((r - uPulseR * .9) / .06, 2.));
-    col += mix(uC2, uGold, .6) * ring * uPulse * .25;
+    col += mix(uC2, uGold, .6) * ring * uPulse * 0.;
   }
   // grano de papel y viñeta
   vec2 v = screen / uRes - .5;
