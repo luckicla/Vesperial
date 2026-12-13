@@ -516,7 +516,13 @@ local function refreshSeduce(f)
                 local now = F.isEnamored(f, s2, l)
                 if (u.enamored or false) ~= now then
                     u.enamored = now or nil
-                    E.emit(now and "seduce" or "enamored_end", {side=foe.key, lane=l, to=s2.key})
+                    local by = foe.lanes[l]
+                    E.emit(now and "seduce" or "enamored_end", {side=foe.key, lane=l, to=s2.key, by=by and by.id})
+                    -- Veneno (Tsukiko): la que enamora queda Envenenada para siempre (aunque ella muera o se vaya)
+                    if now and by and by.kw.venom and not u.poison then
+                        u.poison = true
+                        E.emit("poisoned", {side=s2.key, lane=l, by=by.id})
+                    end
                 end
             end
         end
@@ -651,7 +657,7 @@ function damageUnit(f, side, lane, n, deadly)
     local u = side.lanes[lane]
     if not u or n <= 0 then return 0 end
     -- el Jester se ofende si le atacan o le dañan (la pantalla le pone cara de enfado)
-    if u.kw.seduce then E.emit("jester_hit", {side=side.key, lane=lane}) end
+    if u.kw.seduce then E.emit("jester_hit", {side=side.key, lane=lane, by=u.id}) end
     if u.aegis then
         u.aegis = false
         E.emit("aegis", {side=side.key, lane=lane})
@@ -2545,6 +2551,17 @@ function F.startTurn(f, side)
         if f.outcome then return end
     end
     if side.turns > 1 then F.draw(f, side) end
+    -- Envenenadas (Veneno de Tsukiko): pierden 1 de vida al empezar cada turno de su dueño, hasta morir
+    for l = 1, F.LANES do
+        local u = side.lanes[l]
+        if u and u.poison and not f.outcome then
+            E.emit("poison_tick", {side=side.key, lane=l})
+            damageUnit(f, side, l, 1)
+            E.wait(.15)
+        end
+    end
+    sweepDead(f)
+    if f.outcome then return end
     for l = 1, F.LANES do
         local u = side.lanes[l]
         if u then

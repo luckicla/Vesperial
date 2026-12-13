@@ -621,7 +621,7 @@ end
 -- Criatura Enamorada (frente al Jester): capa rosa que late sobre la carta y corazones pixelados (el icono de la vida) que suben
 -- alrededor. k = 0..1 (fundido de entrada y salida), seed distingue cartas. Con el movimiento apagado: capa fija y 3 corazones quietos.
 local LOVE_PINK, LOVE_HOT = {1, .55, .78}, {1, .32, .62}
-function V.enamoredFx(cx, cy, w, h, rot, k, seed)
+function V.enamoredFx(cx, cy, w, h, rot, k, seed, noBadge)
     if (k or 0) <= .01 then return end
     seed = seed or 0
     local t = V.animTime()
@@ -646,7 +646,7 @@ function V.enamoredFx(cx, cy, w, h, rot, k, seed)
     end
     -- corazón grande encima de la carta, latiendo
     local br = w * .09 * (1 + .18 * beat)
-    T.icon("heart", 0, math.floor(-h / 2 - br * 1.2 + (t and math.sin(t * 2) * 2 or 0) + .5), br, LOVE_HOT, k)
+    if not noBadge then T.icon("heart", 0, math.floor(-h / 2 - br * 1.2 + (t and math.sin(t * 2) * 2 or 0) + .5), br, LOVE_HOT, k) end   -- noBadge: la ficha con el corazón la pone V.unitCard (borde compartido)
     g.pop()
 end
 
@@ -2457,7 +2457,9 @@ local LC = {on = false}        -- contexto del V.card que se está pintando (lo 
 V.LC = LC
 LC.fallback = {risa = {"euforica", "feliz"}, picara = {"coqueta"}, beso = {"coqueta"}, enamorada = {"coqueta"},
     sonrojada = {"tsundere", "coqueta"}, orgullosa = {"feliz", "euforica"}, pensativa = {"impaciente"}, celosa = {"enfado", "asco"},
-    avergonzada = {"tsundere", "triste"}, asustada = {"sorprendida"}, aburrida = {"impaciente"}, dormida = {"aburrida", "impaciente"}, gatito = {"picara", "coqueta", "feliz"}, flipada = {"sorprendida", "risa"}}
+    avergonzada = {"tsundere", "triste"}, asustada = {"sorprendida"}, aburrida = {"impaciente"}, dormida = {"aburrida", "impaciente"}, gatito = {"picara", "coqueta", "feliz"}, flipada = {"sorprendida", "risa"},
+    -- Tsukiko (yandere): caras propias; si falta el archivo, la más parecida
+    yandere = {"posesiva", "picara", "coqueta"}, posesiva = {"yandere", "celosa", "picara"}, obsesiva = {"yandere", "enamorada"}}
 local layerSets, blackSets, blackSt, qcache = {}, {}, {}, {}
 local blackSweep = 0
 local function clamp(v, a, b) return v < a and a or (v > b and b or v) end
@@ -2483,7 +2485,8 @@ local function triSet(id)
         local cd = C.byId[id]
         local suit, n = id:match("^s(%d)_(%d+)$")
         suit, n = tonumber(suit), tonumber(n)
-        if cd and not cd.mod and suit and (cd.rarity or 1) >= 3 and n >= (suit == 4 and 201 or 101) then
+        -- cualquier mítica o arcana con su carpeta art/capas/<id>/ (antes solo las cartas nuevas: s1-3_101+, s4_201+)
+        if cd and not cd.mod and suit and (cd.rarity or 1) >= 3 then
             local base = "art/capas/" .. id .. "/"
             local fo = T.image(base .. "fondo.png")
             if fo then s = {fondo = V.smooth(fo), figura = V.smooth(T.image(base .. "figura.png")) or false, delante = V.smooth(T.image(base .. "delante.png")) or false} end
@@ -2646,7 +2649,9 @@ local function blackUpdate(id, s, o, x, y, w, key)
         local bored = (asleep or idleT > LC.BORED_T) and (LC.hasFace(s, "aburrida") or LC.hasFace(s, "dormida"))
         if over and mx then
             if not st.over then
-                st.tsun = (love.math.random() < .28) and t + rnd(2.2, 3) or nil
+                local yan = id == "s4_tsukiko"   -- Tsukiko es yandere, no tsundere: mirada fija y posesiva en lugar de brazos cruzados
+                st.tsun = (not yan and love.math.random() < .28) and t + rnd(2.2, 3) or nil
+                st.yan = (yan and love.math.random() < .4) and t + rnd(1.8, 2.8) or nil
                 st.sonro = (not st.tsun and love.math.random() < .3 and LC.hasFace(s, "sonrojada")) and t + rnd(1.8, 2.6) or nil
                 -- despierta de golpe si dormía (o se aburría tanto): un instante sorprendida
                 st.wake = (idleT > LC.BORED_T and bored) and t + .9 or nil
@@ -2656,6 +2661,7 @@ local function blackUpdate(id, s, o, x, y, w, key)
             if SOFT[base] then
                 hov = true
                 if st.wake and t < st.wake then want = "sorprendida"
+                elseif st.yan and t < st.yan then want = "yandere"
                 elseif st.tsun and t < st.tsun then want, wantBody = "tsundere", "brazos"
                 elseif st.sonro and t < st.sonro then want = "sonrojada"
                 else want = "mona" end
@@ -2711,7 +2717,7 @@ local function blackUpdate(id, s, o, x, y, w, key)
         else st.evE = 0 end
         -- sin nada mejor que hacer: celosa, dormida o aburrida (nunca encima del ratón ni de una reacción forzada)
         if not hov and not st.ev and SOFT[base] then
-            if st.jeal then want = "celosa"; tgx = clamp(((V.mx or x) - x) / (w * .5), -1, 1)
+            if st.jeal then want = (id == "s4_tsukiko") and "posesiva" or "celosa"; tgx = clamp(((V.mx or x) - x) / (w * .5), -1, 1)
             elseif st.asleep then want = "dormida"
             elseif st.bored then want = "aburrida" end
         end
@@ -3632,11 +3638,29 @@ function V.unitCard(unit, atk, x, y, w, o)
         if icon then T.icon(icon, x0 + w2 / 2, y0 + h2 / 2, math.min(w2, h2) * .3, icol or {1,1,1}) end
     end
     local ci = 9 * (W / 136) + 4
-    if unit.aegis then
-        -- Égida: doble marco escalonado dorado y escudo encajado en el borde superior
-        T.color({.03,.02,.04}, .8); pixelOutline(-W/2 - 2 * P, -h/2 - 2 * P, W + 4 * P, h + 4 * P, P)
-        T.color(T.gold, .95); pixelOutline(-W/2 - P, -h/2 - P, W + 2 * P, h + 2 * P, P)
-        chip(0, -h/2 - P, ci, ci * .85, {.16,.12,.04}, "shield", T.gold)
+    -- Estados con borde (Égida, Aturdida, Enamorada, Envenenada). Con varios a la vez el borde se reparte a partes iguales
+    -- (2 = mitad y mitad, 3 = tercios...) y sus iconos van en fila encima, cada uno al lado del otro y en el mismo orden.
+    local effs = {}
+    if unit.aegis then effs[#effs + 1] = "aegis" end
+    if unit.stun then effs[#effs + 1] = "stun" end
+    if (o.love or 0) > .01 then effs[#effs + 1] = "love" end
+    if unit.poison then effs[#effs + 1] = "poison" end
+    if #effs > 0 then V.statusRing(effs, W, h, P, a, o.love or 1) end
+    if #effs > 0 then
+        local gap = P * 2
+        local cw2 = ci * 2
+        local x0 = -(#effs * cw2 + (#effs - 1) * gap) / 2 + ci
+        for i, e in ipairs(effs) do
+            local cx = x0 + (i - 1) * (cw2 + gap)
+            local st = V.STATUS[e]
+            if e == "stun" then
+                chip(cx, -h/2 - P, ci, ci * .85, st.fill, nil)
+                V.stunIcon(cx, -h/2 - P, ci * 1.3, V.animTime(), a)
+            else
+                local pulse = (e == "love") and (o.love or 1) or nil
+                chip(cx, -h/2 - P, ci, ci * .85, st.fill, st.icon, st.icol, pulse)
+            end
+        end
     end
     if unit.mute then
         -- silenciada: velo morado sobre el recuadro de texto (su habilidad ya no cuenta) con la palabra en medio
@@ -3645,26 +3669,60 @@ function V.unitCard(unit, atk, x, y, w, o)
         local fs = math.max(10, math.floor(14 * (W / 136) + .5))
         T.text("Silenciada", bx, by + bh / 2 - fs * .62, "ui", fs, {.88,.72,1}, bw, "center")
     end
-    if unit.stun then
-        -- aturdida: cinta de peligro en pixel art (contorno escalonado, casillas de P px que avanzan por el borde)
-        local t = V.animTime() or 0
-        local th, n = 2, 0
-        local x0, y0 = -W/2 - th * P, -h/2 - th * P
-        local cw, ch = math.floor((W + 2 * th * P) / P), math.floor((h + 2 * th * P) / P)
-        x0 = x0 - ((W + 2 * th * P) - cw * P) / 2; y0 = y0 - ((h + 2 * th * P) - ch * P) / 2
-        local shift = math.floor(t * 5)
-        local function cell(i, j)
-            local corner = (i < 1 or i > cw - 2) and (j < 1 or j > ch - 2)   -- esquinas recortadas en escalón
-            if corner and (i == 0 or i == cw - 1 or j == 0 or j == ch - 1) then return end
-            T.color(((i + j + shift) % 4 < 2) and {1,.80,.12} or {.07,.05,.05}, .96)
-            g.rectangle("fill", x0 + i * P, y0 + j * P, P, P)
-        end
-        for i = 0, cw - 1 do for k = 0, th - 1 do cell(i, k); cell(i, ch - 1 - k) end end
-        for j = th, ch - 1 - th do for k = 0, th - 1 do cell(k, j); cell(cw - 1 - k, j) end end
-        V.stunIcon(0, -h/2 + 2 * P, math.max(14, 76 * (W / V.TW)), V.animTime(), a)
-    end
     g.pop()
     T.gAlpha = oa
+end
+
+-- Colores e iconos de los estados con borde (V.unitCard). fill/icon/icol: la ficha de encima; cell(i, j, k, t, shift): color de
+-- una casilla del borde (k = 0 por fuera, 1 por dentro).
+local LOVE_A, LOVE_B = {1, .55, .78}, {1, .32, .62}
+V.STATUS = {
+    aegis = {fill = {.16,.12,.04}, icon = "shield", icol = T.gold,
+        cell = function(i, j, k) return k == 0 and {.03,.02,.04} or T.gold end},
+    stun = {fill = {.14,.10,.03},
+        cell = function(i, j, k, t, shift) return ((i + j + shift) % 4 < 2) and {1,.80,.12} or {.07,.05,.05} end},
+    love = {fill = {.30,.06,.18}, icon = "heart", icol = {1,.45,.72},
+        cell = function(i, j, k, t) local b = .5 + .5 * math.sin(t * 5.2 + (i + j) * .45); return T.mix(LOVE_A, LOVE_B, b) end},
+    poison = {fill = {.06,.16,.05}, icon = "skull", icol = {.62,1,.42},
+        cell = function(i, j, k, t, shift)
+            if (i * 7 + j * 3 + shift) % 6 == 0 then return {.80,1,.50} end   -- burbujas que avanzan por el borde
+            return k == 0 and {.10,.32,.08} or {.36,.82,.24}
+        end},
+}
+
+-- Borde de casillas (pixel art, 2 de grosor, esquinas en escalón) alrededor de una carta centrada en (0, 0) de W x h. Con varios
+-- estados, cada casilla pertenece al tramo del perímetro que le toca: se recorre desde el centro de abajo en sentido horario
+-- (así con dos queda mitad izquierda / mitad derecha, igual que sus fichas de encima).
+function V.statusRing(effs, W, h, P, a, loveK)
+    local t = V.animTime() or 0
+    local th = 2
+    local x0, y0 = -W/2 - th * P, -h/2 - th * P
+    local cw, ch = math.floor((W + 2 * th * P) / P), math.floor((h + 2 * th * P) / P)
+    x0 = x0 - ((W + 2 * th * P) - cw * P) / 2; y0 = y0 - ((h + 2 * th * P) - ch * P) / 2
+    local shift = math.floor(t * 5)
+    local n = #effs
+    local per = 2 * (cw + ch)
+    local function frac(i, j)
+        -- posición a lo largo del perímetro (0..1) desde el centro de abajo, en sentido horario visto en pantalla
+        local s
+        if j >= ch - th then s = (cw / 2 - i)                              -- abajo, hacia la izquierda
+        elseif i < th then s = cw / 2 + (ch - j)                           -- lado izquierdo, hacia arriba
+        elseif j < th then s = cw / 2 + ch + i                             -- arriba, hacia la derecha
+        else s = cw / 2 + ch + cw + j end                                  -- lado derecho, hacia abajo
+        if s < 0 then s = s + per end
+        return (s % per) / per
+    end
+    local function cell(i, j, k)
+        local corner = (i < 1 or i > cw - 2) and (j < 1 or j > ch - 2)
+        if corner and (i == 0 or i == cw - 1 or j == 0 or j == ch - 1) then return end
+        local e = effs[math.min(n, math.floor(frac(i, j) * n) + 1)]
+        local st = V.STATUS[e]
+        local al = .96 * (a or 1) * (e == "love" and (loveK or 1) or 1)
+        T.color(st.cell(i, j, k, t, shift), al)
+        g.rectangle("fill", x0 + i * P, y0 + j * P, P, P)
+    end
+    for i = 0, cw - 1 do for k = 0, th - 1 do cell(i, k, k); cell(i, ch - 1 - k, k) end end
+    for j = th, ch - 1 - th do for k = 0, th - 1 do cell(k, j, k); cell(cw - 1 - k, j, k) end end
 end
 
 -- Cinta de peligro e icono de una ficha aturdida centrada en (0, 0) con tamaño w x h (en el sistema de la ficha).

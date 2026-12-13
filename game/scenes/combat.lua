@@ -197,11 +197,11 @@ local function faceOf(id, side)
     return "neutra"
 end
 -- Primera carta black en la mesa de un lado (para situar sus frases): devuelve unidad, carril.
-local function blackOnBoard(side)
+local function blackOnBoard(side, id)
     local s = f[side]
     for l = 1, F.LANES do
         local u = s and s.lanes[l]
-        if u and C.byId[u.id] and C.byId[u.id].black then return u, l end
+        if u and C.byId[u.id] and C.byId[u.id].black and (not id or u.id == id) then return u, l end
     end
 end
 -- Reacción corta del Jester (sin texto) a lo que pasa en la mesa: no pisa una cara forzada que siga activa. Si no hay carta
@@ -221,13 +221,22 @@ local function jesterSide(d)
     if blackOnBoard("p") then return "p" elseif blackOnBoard("e") then return "e" end
 end
 -- Frase corta del Jester (texto flotante sobre su carta) con su cara; side = bando del Jester.
-local function jesterSays(side, text, face, lane)
-    local u, l = blackOnBoard(side)
+local TSUKIKO = "s4_tsukiko"
+local function jesterSays(side, text, face, lane, id, col)
+    local u, l = blackOnBoard(side, id)
     l = lane or l
     if not l then return end
-    setFace(u and u.id or JESTER, side, face, 3.2)
-    X.float(view.fx, LANE_X[l], ROW_Y[side] - 96, text, {1, .55, .8}, 20, {font="display", life=2.2, rise=34})
+    setFace(u and u.id or id or JESTER, side, face, 3.2)
+    X.float(view.fx, LANE_X[l], ROW_Y[side] - 96, text, col or {1, .55, .8}, 20, {font="display", life=2.2, rise=34})
 end
+-- Tsukiko (yandere): sus frases al seducir, al recibir un golpe y al envenenar. Color morado; caras de art/blackcard/s4_tsukiko.
+local TSU_COL = {.80, .48, 1}
+local TSU = {
+    seduce = {"Mírame solo a mí. A partir de ahora, solo a mí.", "Shh... ya eres mía. No duele. Todavía.", "¿Ves? Ya no puedes apartar la vista."},
+    hit = {"¿Me has tocado? Qué error tan bonito.", "Esa mano... me la quedo.", "Nadie me toca. Solo él."},
+    poison = {"Despacito. Así dura más.", "Un beso con veneno. Mi favorito.", "Te irás apagando pensando en mí."},
+}
+local function tsuLine(k) local t = TSU[k]; return t[love.math.random(#t)] end
 
 -- Animación de visuales -------------------------------------------------------
 local function visOf(uid, x, y, s)
@@ -618,17 +627,44 @@ local function onEvent(kind, d)
             local now = app.t
             view.jsay = view.jsay or {}
             if kind == "enamored_end" then
-                view.faces[JESTER .. "|" .. side] = nil
+                view.faces[(d.by or JESTER) .. "|" .. side] = nil
+            elseif d.by == TSUKIKO and kind ~= "disdain" then
+                -- Tsukiko no habla como Milo: frases de yandere, cara posesiva y chispas moradas
+                if now - (view.jsay["t" .. kind] or -9) > 1.5 then
+                    view.jsay["t" .. kind] = now
+                    if kind == "seduce" then
+                        jesterSays(side, tsuLine("seduce"), love.math.random() < .5 and "yandere" or "enamorada", d.lane, TSUKIKO, TSU_COL)
+                        if d.lane then X.burst(fx, LANE_X[d.lane], ROW_Y[side], TSU_COL, 16, 150, .8, 5) end
+                    else
+                        jesterSays(side, tsuLine("hit"), "enfado", d.lane, TSUKIKO, TSU_COL)
+                    end
+                end
             elseif now - (view.jsay[kind] or -9) > 1.5 then
                 view.jsay[kind] = now
                 if kind == "seduce" then
-                    jesterSays(side, "Ven aquí, guapo... uy, tú no, que el mío es mi jugador.", love.math.random() < .5 and "enamorada" or "beso")
+                    jesterSays(side, "Ven aquí, guapo... uy, tú no, que el mío es mi jugador.", love.math.random() < .5 and "enamorada" or "beso", d.lane, d.by)
                     local _, l = blackOnBoard(side)
                     if l then X.burst(fx, LANE_X[l], ROW_Y[side], {1, .5, .75}, 14, 140, .8, 5) end
                 elseif kind == "disdain" then jesterSays(side, "Uy, no, cielo. Esto para ti.", "asco")
                 else jesterSays(side, "¡Oye! Solo me toca mi jugador.", "enfado") end
             end
         end
+    elseif kind == "poisoned" then
+        -- Veneno (Tsukiko): la enamorada queda Envenenada para siempre
+        local POI = {.55, 1, .38}
+        X.float(fx, LANE_X[d.lane], ROW_Y[d.side] - 40, "Envenenada", POI, 22, {font="display", life=1.4})
+        X.burst(fx, LANE_X[d.lane], ROW_Y[d.side], POI, 22, 160, .8, 4)
+        app:play("burn", .8)
+        local ts = d.side == "p" and "e" or "p"
+        if d.by == TSUKIKO then
+            local _, l = blackOnBoard(ts, TSUKIKO)
+            if l and app.t - ((view.jsay or {}).tpoison or -9) > 1.5 then
+                view.jsay = view.jsay or {}; view.jsay.tpoison = app.t
+                jesterSays(ts, tsuLine("poison"), "picara", l, TSUKIKO, TSU_COL)
+            end
+        end
+    elseif kind == "poison_tick" then
+        X.burst(fx, LANE_X[d.lane], ROW_Y[d.side], {.55, 1, .38}, 10, 90, .5, 3)
     elseif kind == "relic" then
         -- aviso de una reliquia (d.id, d.msg, d.sub; con d.banner un banner, si no un texto flotante)
         local r = K.relicById[d.id]
@@ -1194,7 +1230,7 @@ local function drawUnit(side, lane, u, glow, dimmed)
     end
         V.unitCard(u, lAtk or F.attackOf(f, f[side], lane), v.x + ox + ix, v.y + oy + drop + ib + eb, UH * V.CW / V.CH * v.s * 1.0, {rot = ir,
         alpha=ea, ready=canAtk, outline=pinned and T.gold or nil, outlineAlpha=.9, hover=hovered, key=u.uid or (side .. lane),
-        flash=v.flash, glow=glow, glowPulse=math.sin(app.t * 6) * .3 + .7, showSick=side == "p", liveHp=lHp, liveMax=lMax, face=faceOf(u.id, side),
+        flash=v.flash, glow=glow, glowPulse=math.sin(app.t * 6) * .3 + .7, showSick=side == "p", liveHp=lHp, liveMax=lMax, face=faceOf(u.id, side), love=view.loveK and view.loveK[u.uid or (side .. lane)] or nil,
         scale=(1 + usc) * isc, prio=true, squash=Dg.squash(land), dim=dimmed or nil,
         -- foil: online, el rival lleva los suyos (cos, del servidor); tuyas y contra la IA, los de tu perfil como siempre.
         cos=cosOfSide(side), foil=(not cosOfSide(side)) and ((not D or side == "p") and V.variant(u.id) or false) or nil,
@@ -1207,7 +1243,7 @@ local function drawUnit(side, lane, u, glow, dimmed)
     view.loveK[u.uid or (side .. lane)] = lk > .005 and lk or nil
     if lk > .01 then
         local uw = UH * V.CW / V.CH * v.s
-        V.enamoredFx(v.x + ox + ix, v.y + oy + drop + ib + eb, uw, UH * v.s, ir, lk, (u.uid or lane) * .37)
+        V.enamoredFx(v.x + ox + ix, v.y + oy + drop + ib + eb, uw, UH * v.s, ir, lk, (u.uid or lane) * .37, true)
     end
 end
 

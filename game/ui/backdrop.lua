@@ -25,6 +25,21 @@ local TB = {
 local sceneMap = {menu="hub", newrun="login", bazaar="shop", opening="opening", album="collection",
     combat="holdem", map="collection", shop="shop", rest="blackjack", event="login", reward="shop",
     summary="hub", help="login", options="login"}
+-- Fondo de TINTA (fondo_tinta.glsl) en las pantallas del menú, un color por pantalla. Las de la expedición (mapa, combate,
+-- tienda de la run, descanso...) siguen con el remolino de siempre. Al pasar de unas a otras se funde de un fondo al otro.
+local INK = {
+    menu    = {c0=hex("#06030c"), c1=hex("#1d0c33"), c2=hex("#7a3fb0"), gold=hex("#e0b860")},   -- violeta
+    bazaar  = {c0=hex("#080205"), c1=hex("#3a0a18"), c2=hex("#b02a4a"), gold=hex("#f0c867")},   -- carmesí (Bazar)
+    album   = {c0=hex("#02040a"), c1=hex("#0c1d45"), c2=hex("#3f7fd0"), gold=hex("#c7d2e8")},   -- azul (álbum y mazo)
+    options = {c0=hex("#020706"), c1=hex("#0b2a2a"), c2=hex("#2f9a8c"), gold=hex("#c4e0d0")},   -- verde azulado
+    stats   = {c0=hex("#020706"), c1=hex("#0b2a2a"), c2=hex("#2f9a8c"), gold=hex("#c4e0d0")},
+    help    = {c0=hex("#050307"), c1=hex("#231a33"), c2=hex("#8a76b8"), gold=hex("#e8dcc0")},   -- lavanda
+    mods    = {c0=hex("#050307"), c1=hex("#231a33"), c2=hex("#8a76b8"), gold=hex("#e8dcc0")},
+    newrun  = {c0=hex("#070402"), c1=hex("#2a1606"), c2=hex("#b07a2a"), gold=hex("#ffd873")},   -- ámbar (preparar expedición)
+}
+B.INK = INK
+local inkShader, inkK, inkPal, inkT = nil, 0, nil, math.random() * 50
+local inkCur = {c0={0,0,0}, c1={0,0,0}, c2={0,0,0}, gold={0,0,0}}
 local NUM = {"goldAmt","spin","flow","swirl","zoom","contrast","intensity","sigil","stars","center"}
 local COL = {"c0","c1","c2","gold"}
 local spinT, flowT = math.random() * 6.28, math.random() * 40
@@ -144,7 +159,23 @@ function B.draw(app, mode, dim)
         flowT = flowT + dt * cur.flow * m
         last = app.t
         G.push("all"); G.setCanvas(canvas); G.origin(); G.setScissor(); G.clear(0, 0, 0, 1)
-        if shader then
+        -- tinta del menú: cuánto se ve (0..1) y su paleta (se funde de una pantalla a otra)
+        local ipal = (not app.defeatAt) and INK[key] or nil
+        if ipal then
+            if not inkPal then for _, n in ipairs(COL) do inkCur[n] = {unpack(ipal[n])} end end
+            inkPal = ipal
+        end
+        inkK = inkK + ((ipal and 1 or 0) - inkK) * k
+        inkT = inkT + dt * .1 * m
+        if inkK > .003 and inkShader == nil then
+            local ok, s2 = pcall(G.newShader, "fondo_tinta.glsl")
+            inkShader = ok and s2 or false
+            if not ok and app.diagAdd then app:diagAdd("Fondo de tinta: " .. tostring(s2)) end
+        end
+        local fullInk = inkK > .999 and inkShader
+        if fullInk then
+            -- solo tinta: el remolino no se pinta (ahorra)
+        elseif shader then
             G.setShader(shader)
             local pulse = math.max(0, 1 - (app.t - (app.pulseTime or -9)) * 1.2)
             local params = {uRes={RW, RH}, uTime=app.t, uSpinT=spinT, uFlowT=flowT, uPix=RH / 360,
@@ -158,6 +189,16 @@ function B.draw(app, mode, dim)
             G.rectangle("fill", 0, 0, RW, RH)
         else
             G.clear(cur.c1[1], cur.c1[2], cur.c1[3])
+        end
+        if inkK > .003 and inkShader and inkPal then
+            for _, n in ipairs(COL) do for j = 1, 3 do inkCur[n][j] = inkCur[n][j] + (inkPal[n][j] - inkCur[n][j]) * k end end
+            G.setShader(inkShader)
+            local ip = {uRes={RW, RH}, uTime=app.t, uFlowT=inkT, uStars=app.data.options.particles and 1 or 0,
+                uC0=inkCur.c0, uC1=inkCur.c1, uC2=inkCur.c2, uGold=inkCur.gold}
+            for k2, v in pairs(ip) do pcall(inkShader.send, inkShader, k2, v) end
+            G.setColor(1, 1, 1, inkK)
+            G.rectangle("fill", 0, 0, RW, RH)
+            G.setShader()
         end
         G.pop()
     end

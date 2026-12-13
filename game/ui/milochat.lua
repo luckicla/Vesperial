@@ -257,20 +257,32 @@ function M.open(app, rect)
         local len = utf8 and utf8.len(text) or #text
         local typing = utf8 and n < len
         if typing then shown = text:sub(1, (utf8.offset(text, n + 1) or (#text + 1)) - 1) end
-        local nl, lh = T.lines(text, "body", 16, bw - 32)
-        local bh = 44 + nl * lh
-        T.rrect(bx + 4, by + 5, bw, bh, 14, {0, 0, 0}, .35)
-        T.rrect(bx, by, bw, bh, 14, {.16, .08, .2}, .94)
-        g.setLineWidth(2); T.color({1, .62, .85}, .8); g.rectangle("line", bx, by, bw, bh, 14, 14); g.setLineWidth(1)
-        -- piquito hacia Milo
-        local tipX = bx < hx and bx + bw or bx   -- (si el bocadillo está lejos de Milo, el piquito apunta igual hacia él)
-        local dir = bx < hx and 1 or -1
-        T.color({.16, .08, .2}, .94)
-        g.polygon("fill", tipX, by + 26, tipX + dir * 14, by + 34, tipX, by + 42)
-        T.text("Milo", bx + 16, by + 10, "bold", 15, {1, .65, .88}, 200, "left")
+        m.typing = typing and true or false   -- ui/milomenu.lua: mueve la boca mientras escribe
+        -- cuadro de diálogo con el marco de las ventanas del juego (ui/ventana.lua) y un piquito que sale de la boca de Milo
+        local pad = 22
+        local nl, lh = T.lines(text, "body", 16, bw - 2 * pad)
+        local bh = 2 * pad + 22 + nl * lh
+        local MM = package.loaded["ui.milomenu"]
+        local mx, my = hx + hw * .5, hy + hh * .3
+        if MM and MM.rect and MM.available() then mx, my = MM.mouth() end
+        local side = (mx < bx) and bx or (bx + bw)        -- borde del cuadro más cercano a Milo
+        local baseY = math.max(by + 30, math.min(by + bh - 30, my))
+        local dx, dy = mx - side, my - baseY
+        local d = math.max(1, math.sqrt(dx * dx + dy * dy))
+        local reach = math.min(d - 10, 70)                -- la punta se queda cerca de su boca sin taparle la cara
+        local tipX, tipY = side + dx / d * reach, baseY + dy / d * reach
+        local inward = (side == bx) and 18 or -18
+        T.color({.06, .03, .08}, .9)
+        g.polygon("fill", side + inward, baseY - 11, tipX, tipY, side + inward, baseY + 11)
+        g.setLineWidth(3); T.color(T.gold, .9)
+        g.line(side, baseY - 10, tipX, tipY, side, baseY + 10); g.setLineWidth(1)
+        if not VW.flat(app, bx, by, bw, bh, {seed = 2}) then
+            T.rrect(bx, by, bw, bh, 14, {.16, .08, .2}, .94)
+        end
+        T.text("Milo", bx + pad, by + pad - 4, "bold", 15, {1, .65, .88}, 200, "left")
         local hearts = math.max(0, math.min(M.AMIGOS, mm.amistad))
-        T.text(have(app) and "amigos <3" or (hearts .. "/" .. M.AMIGOS .. " <3"), bx + bw - 116, by + 10, "bold", 13, {1, .5, .75}, 100, "right")
-        T.text(shown, bx + 16, by + 32, "body", 16, T.paper, bw - 32, "left")
+        T.text(have(app) and "amigos <3" or (hearts .. "/" .. M.AMIGOS .. " <3"), bx + bw - pad - 100, by + pad - 4, "bold", 13, {1, .5, .75}, 100, "right")
+        T.text(shown, bx + pad, by + pad + 18, "body", 16, T.paper, bw - 2 * pad, "left")
         -- respuestas, como en un chat
         if not typing then
             local oy = by + bh + 10
@@ -302,6 +314,9 @@ end
 M.HIT = {x0 = .60, x1 = .82, y0 = 0, y1 = .52}
 function M.hitRect(ml)
     if not ml then return nil end
+    -- Milo separado del logo (ui/milomenu.lua): su propio rectángulo
+    local MM = package.loaded["ui.milomenu"]
+    if MM and MM.rect and MM.available() then return MM.rect[1], MM.rect[2], MM.rect[3], MM.rect[4] end
     local w, h = ml.w * ml.s, ml.h * ml.s
     local x0, y0 = ml.cx - w / 2, ml.cy - h / 2
     return x0 + w * M.HIT.x0, y0 + h * M.HIT.y0, w * (M.HIT.x1 - M.HIT.x0), h * (M.HIT.y1 - M.HIT.y0)

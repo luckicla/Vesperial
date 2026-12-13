@@ -38,7 +38,17 @@ function M.preload()
 end
 
 -- Logo nuevo (o nil si no existe el archivo).
-function M.logo(online) return load(online and M.PATHS.online or M.PATHS.logo) or nil end
+function M.logo(online)
+    -- juego normal: si existen el logo sin Milo y las imágenes de Milo sentado (ui/milomenu.lua), son dos piezas separadas
+    if not online then
+        local MM = require("ui.milomenu")
+        if MM.available() then
+            local solo = load(MM.SOLO)
+            if solo then return solo end
+        end
+    end
+    return load(online and M.PATHS.online or M.PATHS.logo) or nil
+end
 
 local function motionOn(app) return not (app.data and app.data.options) or app.data.options.motion ~= false end
 M.motionOn = motionOn
