@@ -1,9 +1,12 @@
 name: Release
 # Vesperal (juego normal): tag v<version>, versión en game/version.lua. Vesperal Online tiene su propio flujo (release-online.yml, tag online-v<versión>).
+# Canal beta: lo que se sube a la rama «beta» sale como PRERELEASE (solo la ven los launchers con Ajustes > Canal de
+# actualizaciones > Beta; no se sube a itch ni pasa a ser la versión principal). Las betas llevan un cuarto número sobre la
+# última estable (1.0.132.1, 1.0.132.2...) para que la siguiente estable (1.0.133) sea más nueva que todas.
 
 on:
   push:
-    branches: [main]
+    branches: [main, beta]
     paths: ["game/version.lua"]
   workflow_dispatch:
 
@@ -13,7 +16,7 @@ permissions:
 # Solo una release a la vez: si llega una versión nueva mientras se compila otra, la vieja se cancela (la nueva ya lo
 # incluye todo). Sin esto se acumulaban compilaciones en cola durante horas.
 concurrency:
-  group: release
+  group: release-${{ github.ref_name }}
   cancel-in-progress: true
 
 jobs:
@@ -204,19 +207,21 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ needs.windows.outputs.v }}
-          name: Vesperal ${{ needs.windows.outputs.v }}
+          name: Vesperal ${{ needs.windows.outputs.v }}${{ github.ref_name == 'beta' && ' (beta)' || '' }}
           target_commitish: ${{ github.sha }}
           files: dist/*
           generate_release_notes: true
-          # siempre la última del juego normal: /releases/latest (web, builds antiguas, descargas directas) nunca es una online-v
-          make_latest: true
+          # beta: prerelease (solo canal Beta del launcher) y nunca la «latest»
+          prerelease: ${{ github.ref_name == 'beta' }}
+          # siempre la última del juego normal: /releases/latest (web, builds antiguas, descargas directas) nunca es una online-v ni una beta
+          make_latest: ${{ github.ref_name == 'beta' && 'false' || 'true' }}
 
   # itch.io: sube el juego normal (offline) a tu página de itch con butler, un canal por sistema (windows, mac, linux).
   # Se activa solo si existen la variable ITCH_GAME («usuario/juego», p. ej. luckicla/vesperial) y el secreto BUTLER_API_KEY
   # (itch.io > Settings > API keys). Sin ellos, el paso se salta y la release de GitHub sale igual.
   itch:
     needs: [windows, mac-linux]
-    if: ${{ vars.ITCH_GAME != '' }}
+    if: ${{ vars.ITCH_GAME != '' && github.ref_name != 'beta' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
