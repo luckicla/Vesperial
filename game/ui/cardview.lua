@@ -3402,6 +3402,16 @@ function V.card(id, up, x, y, w, o)
                 x, y, o.rot or 0, s, s, tx, ty, math.min(1, tk), T.gAlpha * (o.alpha or 1), T.gDim * (o.dimK or (o.dim and .55 or 1)), o.gray, nil)
             if ok then return end
         end
+        -- gris de verdad (como las demás cartas): sin esto se oscurecía pero las gemas y los colores seguían encendidos
+        local gsh = o.gray and V.grayShader and V.grayShader()
+        if gsh then
+            local prev = g.getShader()
+            pcall(gsh.send, gsh, "amt", 1)
+            g.setShader(gsh)
+            local r = SK.card(id, up, x, y, w, o)
+            g.setShader(prev)
+            return r
+        end
         return SK.card(id, up, x, y, w, o)
     end
     V.costOverride = o.cost   -- coste real (Colosos) en lugar del de la carta; lo lee badgeCtx

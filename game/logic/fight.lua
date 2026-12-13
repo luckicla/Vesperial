@@ -2703,6 +2703,11 @@ function attack(f, side, lane)
             kill(f, side, lane, "vengeance")
             killer = savedV
         end
+        -- (Sketch, también cuando está copiando a alguien, es inmune a las Espinas: con su 1 de vida moría siempre)
+        if thorns and side.lanes[lane] == u and F.isSketch(u) then
+            E.emit("shield", {side=side.key, lane=lane})
+            thorns = false
+        end
         if thorns and side.lanes[lane] == u then
             E.wait(.12)
             local savedT = killer

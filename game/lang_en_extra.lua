@@ -200,6 +200,7 @@ return {
     ["Impresión"] = "Print",
     ["En cuanto tiene una criatura enfrente, la copia entera (mejoras, equipos y Refuerzos incluidos) con 1 de vida, gana Prisa y ataca al momento, aunque no sea tu turno. No copia a otro Sketch."] = "As soon as a creature is in front of it, it copies it entirely (buffs, equipment and Reinforcements included) with 1 health, gains Haste and attacks at once, even on the enemy's turn. It can't copy another Sketch.",
     ["Impresión."] = "Print.",
+    ["Impresión. Inmune a las Espinas."] = "Print. Immune to Thorns.",
     ["Quieto ahí. Ya casi lo tengo."] = "Hold still. Almost got it.",
     ["Criatura de papel"] = "Paper creature",
     ["Copia de papel"] = "Paper copy",

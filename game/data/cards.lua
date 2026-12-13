@@ -982,7 +982,7 @@ local list = {
     -- En blanco: 1 de vida y sin ataque («-»). Carta de papel con su propio estilo (ui/sketchcard.lua).
     {id="s4_sketch", name="Sketch", type="unit", cost=3, atk=0, hp=1, kw={print=true}, rar=3, black=true, suit=2, index=0, artOf="s2_7",
         offlineOnly=true, terms={},
-        text="Impresión.", flavor="Quieto ahí. Ya casi lo tengo."},
+        text="Impresión. Inmune a las Espinas.", flavor="Quieto ahí. Ya casi lo tengo."},
 }
 
 -- Fichas: criaturas que crean otras cartas (no se coleccionan; se dibujan a toda carta).

@@ -145,7 +145,9 @@ end
 -- ilustración pasada a lápiz, recortada a la ventana (rx, ry, rw, rh); reveal 0..1 = cuánto está dibujado (de arriba abajo)
 local function pencilArt(id, rx, ry, rw, rh, a, reveal, full)
     local V = require("ui.cardview")
-    local sh = pencilShader()
+    -- (si la carta va en gris, ya hay un shader puesto: se respeta y no se usa el del lápiz, que lo quitaría)
+    local prevSh = g.getShader()
+    local sh = (not prevSh) and pencilShader() or nil
     local sx, sy, sw, shh = g.getScissor()
     if reveal < 1 then
         -- recorte en coordenadas de pantalla: se calcula con la transformación actual
@@ -170,7 +172,7 @@ local function pencilArt(id, rx, ry, rw, rh, a, reveal, full)
     else
         V.art(id, rx, ry, rw, rh, .45, a)
     end
-    if sh then g.setShader() end
+    if sh then g.setShader(prevSh) end
     -- rayado de lápiz encima (efectos/rayado_lapiz.png, en mosaico)
     local ray = S.img and S.img("efectos/rayado_lapiz")
     if ray then
@@ -274,9 +276,10 @@ function S.card(id, up, x, y, w, o)
         -- (dentro del lienzo de la inclinación, x, y, w son los del lienzo: el parallax se mide desde su sitio real)
         local rx, ry, rw = x, y, w
         if o.parAt then rx, ry, rw = o.parAt[1], o.parAt[2], o.parAt[3] end
-        local kx, ky = o.board and 600 or rw * 1.5, o.board and 400 or rw * 2
-        px = math.max(-1, math.min(1, (app.mx - rx) / kx)) * (o.board and .6 or 1)
-        py = math.max(-1, math.min(1, (app.my - ry) / ky)) * (o.board and .6 or 1)
+        -- (el ratón recorre la carta de un lado a otro = todo el paralaje, como en las demás cartas con capas)
+        local kx, ky = o.board and rw * .9 or rw * .55, o.board and rw * 1.2 or rw * .75
+        px = math.max(-1, math.min(1, (app.mx - rx) / kx)) * (o.board and .8 or 1)
+        py = math.max(-1, math.min(1, (app.my - ry) / ky)) * (o.board and .8 or 1)
     end
     local function ox(d) return -px * d, -py * d end
     local function still() return 0, 0 end   -- marco, texto, gemas y libreta: quietos (solo tiemblan)
@@ -408,7 +411,13 @@ function S.card(id, up, x, y, w, o)
         end
     end
     badge("carta/gema_mana_" .. bf, 30 + gx, 30 + gy, 50, tostring(cost), INK, {.3, .45, .9})
-    if blank then badge("carta/ataque_vacio", 34 + gx, CH - 36 + gy, 54, nil, nil, {.85, .3, .3})
+    -- (ataque vacío: una sola imagen, así que tiembla a mano con el mismo ritmo que el lápiz de las demás gemas)
+    if blank then
+        local jx, jy = hash(seed + 91, bf) * 1.2, hash(seed + 92, bf) * 1.2
+        local i0 = im("carta/ataque_vacio")
+        if not (i0 and putC(i0, 34 + gx + jx, CH - 36 + gy + jy, 54 + hash(seed + 93, bf), a, hash(seed + 94, bf) * .03)) then
+            badge("carta/ataque_vacio", 34 + gx, CH - 36 + gy, 54, nil, nil, {.85, .3, .3})
+        end
     else badge("carta/ataque_" .. bf, 34 + gx, CH - 36 + gy, 54, atk, INK, {.85, .3, .3}) end
     badge("carta/vida_" .. bf, CW - 34 + gx, CH - 36 + gy, 54, hp, INK, {.3, .7, .4})
     g.pop()   -- (fin del papel, dentro del marco)
