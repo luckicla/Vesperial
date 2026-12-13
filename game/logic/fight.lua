@@ -560,7 +560,7 @@ local function kill(f, side, lane, reason)
     local u = side.lanes[lane]
     if not u then return end
     side.lanes[lane] = nil
-    if C.byId[u.id].token ~= true and not u.ghost then side.discard[#side.discard+1] = {uid=u.uid, id=u.id, up=u.up, kills=u.kills} end
+    if C.byId[u.id].token ~= true and not u.ghost then side.discard[#side.discard+1] = {uid=u.uid, id=u.sketchOf or u.id, up=u.sketchOf and u.sketchUp or u.up, kills=u.kills} end   -- (un Sketch copiado vuelve a ser Sketch)
     if C.byId[u.id].token ~= true then f.deaths = (f.deaths or 0) + 1 end
     refreshSeduce(f)
     E.emit("death", {side=side.key, lane=lane, unit=u})
@@ -572,7 +572,7 @@ local function kill(f, side, lane, reason)
     -- Eco: la primera vez que muere vuelve a la mano de su dueño
     if u.kw.echo and not u.echoed and reason ~= "vengeance_skip" then
         if #side.discard > 0 and side.discard[#side.discard].uid == u.uid then table.remove(side.discard) end
-        side.hand[#side.hand+1] = {uid=newUid(f), id=u.id, up=u.up, echoed=true, ghost=u.ghost, kills=u.kills}
+        side.hand[#side.hand+1] = {uid=newUid(f), id=u.sketchOf or u.id, up=u.sketchOf and u.sketchUp or u.up, echoed=true, ghost=u.ghost, kills=u.kills}
         E.emit("echo", {side=side.key, lane=lane, unit=u})
         E.wait(.2)
     end
@@ -720,7 +720,7 @@ local function bounce(f, side, lane)
     if not u then return end
     side.lanes[lane] = nil
     refreshSeduce(f)
-    local inst = {uid=u.uid, id=u.id, up=u.up, ghost=u.ghost, kills=u.kills}
+    local inst = {uid=u.uid, id=u.sketchOf or u.id, up=u.sketchOf and u.sketchUp or u.up, ghost=u.ghost, kills=u.kills}
     E.emit("bounce", {side=side.key, lane=lane, unit=u})
     if C.byId[u.id].token == true then return end
     if #side.hand < F.handMax(side) then side.hand[#side.hand+1] = inst
@@ -1219,7 +1219,7 @@ local function tuck(f, side, lane)
     E.emit("bounce", {side=side.key, lane=lane, unit=u})
     E.emit("tag", {side=side.key, lane=lane, text="Al fondo del mazo"})
     if C.byId[u.id].token == true or u.ghost then return end
-    table.insert(side.deck, 1, {uid=u.uid, id=u.id, up=u.up})
+    table.insert(side.deck, 1, {uid=u.uid, id=u.sketchOf or u.id, up=u.sketchOf and u.sketchUp or u.up})
 end
 
 local function stunUnit(f, side, lane)
@@ -1928,7 +1928,7 @@ end
 -- Prisa, y ataca en ese instante aunque no sea su turno. No copia a otro Sketch (ni en blanco ni ya copiado). La pantalla recibe
 -- «sketch_copy» {side, lane, from = carta copiada, full = si es full art} para su animación. Se llama tras cada jugada, al empezar el
 -- turno, tras los ataques y al caer criaturas.
-local SKIP_COPY = {uid = true, hp = true, max = true, stun = false, mute = true, sick = true, kills = true, sketch = true, echoed = true, ghost = true}
+local SKIP_COPY = {sketchOf = true, sketchUp = true, uid = true, hp = true, max = true, stun = false, mute = true, sick = true, kills = true, sketch = true, echoed = true, ghost = true}
 local function cloneVal(v)
     if type(v) ~= "table" then return v end
     local t = {}
@@ -1949,12 +1949,14 @@ function F.sketchScan(f)
                 local u = side.lanes[lane]
                 local src = foe.lanes[lane]
                 if u and u.id == "s4_sketch" and not u.sketch and u.kw.print and not u.mute and src and not F.isSketch(src) and not f.outcome then
-                    -- copia
+                    -- copia (apunta que era un Sketch: al morir, volver a la mano o al mazo vuelve a ser Sketch y puede copiar otra vez)
+                    local origUp = u.up
                     for k, v in pairs(src) do
                         if not SKIP_COPY[k] and k ~= "stun" then u[k] = cloneVal(v) end
                     end
                     for _, b in ipairs(F.backupList(u)) do b.sketch = true end
                     u.sketch = true
+                    u.sketchOf, u.sketchUp = "s4_sketch", origUp
                     u.hp, u.max = 1, 1
                     u.kw.haste = true
                     u.stun = false
