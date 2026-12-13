@@ -371,7 +371,8 @@ function M.maybeStart(app)
         return
     end
     local o = app.data.options or {}
-    if not o.milo_intro or app.modal or app.guide or app.trans then idleSince = nil; return end
+    -- espera a que Milo acabe su presentación y sus tutoriales (también los que estén en cola)
+    if not o.milo_intro or app.modal or app.guide or app.guidePending or app.trans then idleSince = nil; return end
     idleSince = idleSince or app.t
     if app.t - idleSince > 1.5 then idleSince = nil; M.start(app) end
 end

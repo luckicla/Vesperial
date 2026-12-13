@@ -1249,7 +1249,7 @@ local function drawSlot(side, lane, highlight)
         if not base then base = V.rectPoints(w, h, 14, 140); S.slotPts[key] = base end
         local pts = {}
         for q = 1, #base, 2 do pts[q] = base[q] + x + w / 2; pts[q + 1] = base[q + 1] + y + h / 2 end
-        V.glint(pts, (rt * .22 + lane * .17 + (side == "e" and .5 or 0)) % 1, .2, c, 2.2, .7 + .3 * pump)
+        V.glint(pts, (rt * .08 + lane * .17 + (side == "e" and .5 or 0)) % 1, .26, c, 3, .7 + .3 * pump)
         -- palo que flota y gira despacio
         g.push(); g.translate(x + w / 2, y + h / 2 + math.sin(ph * .8) * 3); g.scale(1 + .06 * pump)
         T.suitIcon(4, 0, 0, 14, c, .14 + .08 * br)
@@ -2159,11 +2159,13 @@ local function drawCombatBody(a)
         local sx1, sy1 = g.transformPoint(902, 506)
         local pump = select(1, B.beat()) or 0
         local rt = love.timer.getTime()
-        S.mesaSh:send("uT", rt % 1000); S.mesaSh:send("uPump", math.min(1, pump))
+        -- (con pcall: si el shader no usa algún valor, LÖVE daría error al mandarlo)
+        local function snd(k2, v2) pcall(S.mesaSh.send, S.mesaSh, k2, v2) end
+        snd("uT", rt % 1000); snd("uPump", math.min(1, pump))
         local dpi = g.getDPIScale and g.getDPIScale() or 1   -- screen_coords del shader van en píxeles reales
         sx0, sy0, sx1, sy1 = sx0 * dpi, sy0 * dpi, sx1 * dpi, sy1 * dpi
-        S.mesaSh:send("uRect", {sx0, sy0, sx1 - sx0, sy1 - sy0}); S.mesaSh:send("uRad", 26 * (sx1 - sx0) / 640)
-        S.mesaSh:send("uTint", {.05, .035, .09}); S.mesaSh:send("uGold", {T.gold[1], T.gold[2], T.gold[3]})
+        snd("uRect", {sx0, sy0, sx1 - sx0, sy1 - sy0}); snd("uRad", 26 * (sx1 - sx0) / 640)
+        snd("uTint", {.05, .035, .09}); snd("uGold", {T.gold[1], T.gold[2], T.gold[3]})
         g.setShader(S.mesaSh); g.setColor(1, 1, 1, 1); g.rectangle("fill", 258, 102, 648, 408); g.setShader()
     else
         T.rrect(262, 106, 640, 400, 26, {.02,.015,.035}, .55)

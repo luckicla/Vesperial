@@ -30,7 +30,7 @@ LP vec4 effect(LP vec4 tint, Image tex, LP vec2 st, LP vec2 screen) {
   vec2 c = vec2(asp * .5, .5);
   vec2 p0 = screen / uRes.y;
   // bombeo: un poco de acercamiento hacia el centro con cada bombo
-  p0 = c + (p0 - c) * (1. - .016 * uPump) - uPush;
+  p0 = c + (p0 - c) * (1. - .024 * uPump) - uPush;
   float t = uFlowT;
 
   // --- orden: el espacio se retuerce en remolino alrededor del centro (como el fondo antiguo) ---

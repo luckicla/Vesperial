@@ -42,6 +42,8 @@ local PRAISES = {"¡Eso es! c:", "¡Así, así! :3", "Mmm, qué bien :P"}
 -- sus explicaciones salen después, cuando ya se ve la pantalla nueva.
 local function busy(app)
     if app.loading or app.trans then return true end
+    -- mientras habla Tsukiko o charlas con Milo, los tutoriales esperan (no se pisan)
+    if app.modal and (app.modal.tsukiko or app.modal.milochat) then return true end
     local Z = package.loaded["ui.sello"]
     if Z and ((Z.blocking and Z.blocking(app)) or Z.intro) then return true end
     local RF = package.loaded["ui.runfx"]

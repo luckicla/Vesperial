@@ -3561,6 +3561,13 @@ function V.card(id, up, x, y, w, o)
                 if cd.black and w >= V.BLACK_MIN_W and not (asFull or o.board) then blackPost(id, false, o, x, y, w, ftilt) end
             end
         end
+        -- borde de estados (Protección, Enamorada, Veneno, Aturdida) en el sistema de la carta: sigue su marco al
+        -- milímetro y se inclina, se mueve y crece con ella (unitCard lo pasa en o.statusRing)
+        if o.statusRing and not showBack then
+            g.push(); g.translate(V.CW / 2, V.CH / 2)
+            V.statusRing(o.statusRing.effs, V.CW, V.CH, nil, 1, o.statusRing.love)
+            g.pop()
+        end
         skipBadges = false
     end
     local function draw()
@@ -3644,7 +3651,12 @@ function V.unitCard(unit, atk, x, y, w, o)
     local cd = C.byId[unit.id]
     local base, bhp = C.stats(unit.id, unit.up)
     V.liveStats = {atk = atk, hp = o.liveHp or unit.hp, max = o.liveMax or unit.max}
-    local ok, err = pcall(V.card, unit.id, unit.up, x, y, W, {face = o.face, rot = rot, alpha = a, shadow = o.shadow, glow = o.glow, shadowDX = o.shadowDX, shadowDY = o.shadowDY, shadowA = o.shadowA,
+    local ringEffs = {}
+    if unit.aegis then ringEffs[#ringEffs + 1] = "aegis" end
+    if unit.stun then ringEffs[#ringEffs + 1] = "stun" end
+    if (o.love or 0) > .01 then ringEffs[#ringEffs + 1] = "love" end
+    if unit.poison then ringEffs[#ringEffs + 1] = "poison" end
+    local ok, err = pcall(V.card, unit.id, unit.up, x, y, W, {statusRing = #ringEffs > 0 and {effs = ringEffs, love = o.love or 1} or nil, face = o.face, rot = rot, alpha = a, shadow = o.shadow, glow = o.glow, shadowDX = o.shadowDX, shadowDY = o.shadowDY, shadowA = o.shadowA,
         glowPulse = o.glowPulse, flash = o.flash, foil = o.foil, cos = o.cos, prio = o.prio or o.hover, board = true, flip = flipX,
         hover = o.hover and true or false, hkey = "unit:" .. tostring(o.key or unit.uid or unit),
         dimK = (o.dim and .6 or 1) * (unit.stun and .78 or 1), tilt = o.tilt, outline = o.outline, outlineAlpha = o.outlineAlpha,
@@ -3677,7 +3689,7 @@ function V.unitCard(unit, atk, x, y, w, o)
     if unit.stun then effs[#effs + 1] = "stun" end
     if (o.love or 0) > .01 then effs[#effs + 1] = "love" end
     if unit.poison then effs[#effs + 1] = "poison" end
-    if #effs > 0 then V.statusRing(effs, W, h, P, a, o.love or 1) end
+    -- (el borde se pinta dentro de V.card, con la carta: o.statusRing)
     if #effs > 0 then
         local r = ci * 1.05
         local gap = r * .55
@@ -3760,30 +3772,46 @@ end
 -- tiene un destello que la recorre, Aturdida va a trazos que avanzan, Enamorada late y el Veneno lleva burbujas.
 -- Destello de luz que recorre una línea (pts: x1,y1,x2,y2...): cabeza brillante y estela que se apaga, como luz que corre
 -- por el filo. head: 0..1 por dónde va; len: largo de la estela (fracción de la línea); w: grosor de la cabeza.
+local glintMesh
 function V.glint(pts, head, len, col, w, a)
     local n = #pts / 2
-    if n < 2 or (a or 1) <= 0 then return end
-    local hk = math.max(1, math.min(n - 1, math.floor(head * (n - 1)) + 1))
-    local tail = math.max(2, math.floor(len * n))
-    local mode = g.getBlendMode()
-    g.setBlendMode("add")
+    if n < 3 or (a or 1) <= 0 then return end
+    local hk = math.max(2, math.min(n, math.floor(head * (n - 1)) + 1))
+    local tail = math.max(3, math.floor(len * n))
+    local closed = math.abs(pts[1] - pts[#pts - 1]) < .5 and math.abs(pts[2] - pts[#pts]) < .5
+    -- puntos de la estela, de la cabeza hacia atrás (si el contorno es cerrado, da la vuelta)
+    local ix = {}
     for j = 0, tail - 1 do
         local k = hk - j
-        if k < 1 then k = k + (n - 1) end
-        local k2 = k + 1
-        if k2 > n then k2 = 2 end
-        local f = 1 - j / tail                    -- 1 en la cabeza, 0 al final de la estela
-        local ff = f * f
-        g.setLineWidth(w * (.45 + .55 * f) * 2.6); T.color(col, .10 * ff * (a or 1))
-        g.line(pts[k * 2 - 1], pts[k * 2], pts[k2 * 2 - 1], pts[k2 * 2])
-        g.setLineWidth(w * (.45 + .55 * f)); T.color(col, .75 * ff * (a or 1))
-        g.line(pts[k * 2 - 1], pts[k * 2], pts[k2 * 2 - 1], pts[k2 * 2])
-        if j < tail * .35 then
-            g.setLineWidth(math.max(1, w * .35)); T.color({1, 1, 1}, .8 * ff * (a or 1))
-            g.line(pts[k * 2 - 1], pts[k * 2], pts[k2 * 2 - 1], pts[k2 * 2])
-        end
+        if k < 1 then if closed then k = k + (n - 1) else break end end
+        ix[#ix + 1] = k
     end
+    if #ix < 2 then return end
+    local verts = {}
+    for j, k in ipairs(ix) do
+        local kp, kn = math.max(1, k - 1), math.min(n, k + 1)
+        local dx, dy = pts[kn * 2 - 1] - pts[kp * 2 - 1], pts[kn * 2] - pts[kp * 2]
+        local L = math.sqrt(dx * dx + dy * dy); if L < 1e-6 then L = 1 end
+        local nx, ny = -dy / L, dx / L
+        local f = 1 - (j - 1) / (#ix - 1)       -- 1 en la cabeza, 0 en la cola
+        local hw = w * (.25 + .75 * f) * .5
+        local al = f * f * (a or 1)
+        local x0, y0 = pts[k * 2 - 1], pts[k * 2]
+        verts[#verts + 1] = {x0 + nx * hw, y0 + ny * hw, 0, 0, col[1], col[2], col[3], al}
+        verts[#verts + 1] = {x0 - nx * hw, y0 - ny * hw, 0, 0, col[1], col[2], col[3], al}
+    end
+    if not glintMesh or glintMesh:getVertexCount() < #verts then
+        glintMesh = g.newMesh(math.max(#verts, 600), "strip", "stream")
+    end
+    glintMesh:setVertices(verts)
+    glintMesh:setDrawRange(1, #verts)
+    local mode = g.getBlendMode()
+    local r0, g0, b0, a0 = g.getColor()
+    g.setBlendMode("add")
+    g.setColor(1, 1, 1, T.gAlpha or 1)
+    g.draw(glintMesh)
     g.setBlendMode(mode)
+    g.setColor(r0, g0, b0, a0)
 end
 -- Puntos del contorno de un rectángulo redondeado centrado en 0,0 (para V.glint desde fuera, p. ej. los huecos de la mesa).
 function V.rectPoints(w, h, rad, n) return ringPoints(w, h, rad, n or 160) end
@@ -3829,10 +3857,11 @@ function V.statusRing(effs, W, h, P, a, loveK)
             else
                 g.setLineWidth(W * .018); T.color(st.col, .95 * al); g.line(seg)
             end
-            -- destello de luz que recorre el filo (dos, opuestos), al ritmo
-            for sp = 0, 1 do
-                local head = (t * (.32 + .25 * pump) + sp * .5 + i * .23) % 1
-                V.glint(seg, head, .22, st.glow, W * .022, (.75 + .25 * pump) * al)
+            -- destello de luz que recorre el filo, despacio y con el reloj real (el del combate va a x2/x3)
+            local rt = love.timer.getTime()
+            for sp = 0, (n == 1 and 1 or 0) do
+                local head = (rt * .09 + sp * .5 + i * .23) % 1
+                V.glint(seg, head, .28, st.glow, W * .03, (.7 + .3 * pump) * al)
             end
         end
     end

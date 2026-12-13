@@ -23,12 +23,9 @@ vec4 effect(vec4 color, Image tex, vec2 uv, vec2 px){
   vec2 w = vec2(fbm(p + vec2(0., uT * .05)), fbm(p + vec2(5.2, -uT * .04)));
   vec2 w2 = vec2(fbm(p + 3. * w + vec2(1.7, 9.2) + uT * .03), fbm(p + 3. * w + vec2(8.3, 2.8) - uT * .025));
   float v = fbm(p + 3.5 * w2);
-  // cáusticas: líneas finas donde cambia la veta (como luz a través de cristal ondulado)
-  float caus = pow(1. - abs(sin(v * 18. + uT * .4)), 10.);
-  float edge = smoothstep(-26., 0., d);                 // brillo hacia el borde
   vec3 col = uTint * (.55 + .6 * v);
-  col += uGold * caus * (.10 + .10 * uPump);
-  col += uGold * edge * (.10 + .12 * uPump);
+  // (sin brillos propios de la mesa: solo el cristal de tinta que ondula, muy quieto)
+  col *= 1. + .04 * uPump;
   float a = (.50 + .12 * v) * mask;
   return vec4(col, a) * color;
 }

@@ -104,12 +104,13 @@ local function grooveStep(app, dt, key)
         elseif #ks > 0 then kt, kk = ks[#ks] - (data.dur or 0), kf[#ks] or .8 end   -- (justo después de volver a empezar)
         -- latido suave: un toque ligero en cada bombo (se va despacio, sin «BOOM») más la energía real de los graves y de
         -- las notas en ese instante, para que siga la canción entera y no solo el tempo
-        local kick = kt and (kk * math.exp(-(pos - kt) * 4.5)) or 0
+        local kick = kt and (kk * math.exp(-(pos - kt) * 6)) or 0
         local env = math.max(0, (groove.b or 0) - .25) / .75 * .6 + math.max(0, (groove.o or 0) - .2) / .8 * .4
-        local target = .35 * kick + .65 * env
+        -- el bombo se nota (latido), pero más suave que al principio; la energía de la canción lo acompaña
+        local target = .6 * kick + .4 * env
         local cur0 = groove.pump or 0
-        -- sube rápido pero no de golpe (40 ms) y baja suave (250 ms)
-        groove.pump = cur0 + (target - cur0) * math.min(1, dt * (target > cur0 and 25 or 4))
+        -- sube rápido (25 ms) y baja suave (unos 170 ms)
+        groove.pump = cur0 + (target - cur0) * math.min(1, dt * (target > cur0 and 40 or 6))
         if idx ~= groove.kidx then groove.kidx = idx; if idx > 0 then groove.kicks = groove.kicks + 1 end end
         -- golpes grandes y cambios de sección: se detectan al pasar por ellos
         local lp = groove.lastPos

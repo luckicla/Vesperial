@@ -28,7 +28,9 @@ end
 local function startFight(app)
     local run = app.data and app.data.run
     local f = run and run.fight
-    if not f or f.outcome or f.vsShown or ((f.p and f.p.turns) or 0) > 0 then return end
+    -- (el combate ya ha arrancado su primer turno al entrar en la escena: por eso se mira la ronda y no los turnos;
+    -- un combate retomado de una partida guardada ya trae vsShown)
+    if not f or f.outcome or f.vsShown or (f.round or 1) > 1 then return end
     local K = require("data.content")
     local foe = K.enemyById[f.enemyId]
     if not foe then return end
