@@ -316,15 +316,40 @@ end
 -- sigue por el mismo segundo pero con otro tono. Entre canciones distintas hay un fundido
 -- cruzado con filtro, y cada canción recuerda por dónde iba.
 A.TRACKS = {"run_verse", "run_breakdown", "run_piano", "run_neuro", "run_intro",
-    "menu", "menu2", "bazar", "derrota", "jefefinal", "hoguera", "batalla", "tienda"}
-A.FAMILY = {run_verse="run", run_breakdown="run", run_piano="run", run_neuro="run", run_intro="run"}
+    "menu", "menu2", "bazar", "derrota", "jefefinal", "hoguera", "batalla", "tienda", "batalla_triste"}
+A.FAMILY = {run_verse="run", run_breakdown="run", run_piano="run", run_neuro="run", run_intro="run",
+    -- la canción de batalla y su versión triste (más grave y oscura, misma duración): suenan sincronizadas y se pasa de una a
+    -- otra sin perder el compás (poca vida, perder)
+    batalla="bat", batalla_triste="bat"}
 -- volumen relativo de cada pista (los archivos ya están igualados a -14 LUFS)
 A.GAIN = {run_verse=1, run_breakdown=1, run_piano=1, run_neuro=1, run_intro=1,
-    menu=1, menu2=1, bazar=1, derrota=1, jefefinal=1, hoguera=1, batalla=1, tienda=1}
+    menu=1, menu2=1, bazar=1, derrota=1, jefefinal=1, hoguera=1, batalla=1, tienda=1, batalla_triste=1}
 local SAME_FADE = .9              -- cambio dentro de la misma canción (como Balatro)
 local FADE_IN, FADE_OUT = 2.2, 1.6
 local MUFFLED = .22               -- filtro para la versión «apagada» (pausa, hoguera...)
 local mus = {cur=nil, k={}, lp={}, started=false}
+
+-- Efectos de cinta sobre la música que suena (A.tapeFx):
+--   "win"  frenazo corto: el ritmo y el tono bajan un momento (0,6 s) y vuelven solos en 1,4 s
+--   "lose" se para como una cinta (tono abajo y volumen a cero en 1,4 s) y luego vuelve a entrar en 1,6 s (ya la triste)
+function A.tapeFx(kind) mus.fx = {kind = kind, t0 = love.timer.getTime()} end
+local function tapeNow()
+    local fx = mus.fx
+    if not fx then return 1, 1 end
+    local t = love.timer.getTime() - fx.t0
+    local function sm(x) x = math.max(0, math.min(1, x)); return x * x * (3 - 2 * x) end
+    if fx.kind == "win" then
+        if t > 2 then mus.fx = nil; return 1, 1 end
+        if t < .6 then return 1 - .14 * sm(t / .6), 1 end
+        return .86 + .14 * sm((t - .6) / 1.4), 1
+    elseif fx.kind == "lose" then
+        if t > 3 then mus.fx = nil; return 1, 1 end
+        if t < 1.4 then local k = t / 1.4; return 1 - .55 * k * k, 1 - sm(k) end
+        return 1, sm((t - 1.4) / 1.6)
+    end
+    mus.fx = nil
+    return 1, 1
+end
 
 local function setLP(src, hg)
     if not src.setFilter then return end
@@ -381,6 +406,7 @@ function A.update(chosen, volume, dt, muffle)
     local inT = mus.fast and SAME_FADE or FADE_IN
     local outT = mus.fast and SAME_FADE or FADE_OUT
     mus.famPos = mus.famPos or {}
+    local fxPitch, fxVol = tapeNow()
     for name, s in pairs(A.tracks) do
         local on = name == mus.cur
         local k = mus.k[name] or 0
@@ -392,7 +418,8 @@ function A.update(chosen, volume, dt, muffle)
         local rate = dt / ((on and inT or outT) * .7)
         if f < target then f = math.min(target, f + rate) else f = math.max(target, f - rate) end
         mus.lp[name] = f
-        s:setVolume(math.sin(k * math.pi / 2) * (volume / 100) * (A.GAIN[name] or 1))
+        s:setVolume(math.sin(k * math.pi / 2) * (volume / 100) * (A.GAIN[name] or 1) * fxVol)
+        if s.setPitch then pcall(s.setPitch, s, fxPitch) end
         setLP(s, f)
     end
     -- pausar lo que ya no se oye (las familias enteras a la vez, recordando el punto)
@@ -422,6 +449,10 @@ function A.position(name)
     return ok and p or nil
 end
 function A.presence(name)
+    if name == "batalla" then   -- la triste cuenta a medias (el fondo se mueve menos cuando la música está triste)
+        local function one(n) local k = mus.k[n] or 0; return k <= 0 and 0 or math.sin(k * math.pi / 2) * (mus.lp[n] or 1) end
+        return math.max(one("batalla"), one("batalla_triste") * .5)
+    end
     local k = mus.k[name] or 0
     if k <= 0 then return 0 end
     return math.sin(k * math.pi / 2) * (mus.lp[name] or 1)
