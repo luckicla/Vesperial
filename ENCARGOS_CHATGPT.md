@@ -1,5 +1,7 @@
 # Encargos para ChatGPT (Vesperial)
 
+Nota: la versión más completa de estos encargos (25 expresiones de Tsukiko, animaciones, caja de diálogo y botones, y las 70 ilustraciones para el paralaje) va en el zip Vesperial_ChatGPT.zip.
+
 Copia cada prompt tal cual en ChatGPT. Pide siempre **PNG con fondo transparente** salvo que se diga lo contrario. Cuando tengas
 las imágenes, pásamelas y yo las coloco en su carpeta. El juego ya está preparado: mientras falten, usa lo de antes y no se rompe nada.
 

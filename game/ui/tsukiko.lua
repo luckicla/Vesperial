@@ -25,7 +25,13 @@ local BOX, EDGE, INK = {.13, .03, .08}, {.62, .24, .78}, {1, .90, .96}
 M.LINES = {
     {face = "feliz", anim = "corazones", t = "Por fin te encuentro. Llevaba muchísimo tiempo mirándote... desde aquí, desde la esquina. Siempre."},
     {face = "yandere", anim = "mirada", milo = true, t = "Y tú, bufón... ¿qué haces ahí sentado en MI título? Bájate. Ahora."},
-    {face = "posesiva", anim = "abrazo", t = "No vuelvas a hablar con él. Ni con él ni con nadie. Eres mío. Mío y de nadie más."},
+    {face = "posesiva", anim = "abrazo", t = "No vuelvas a hablar con él. Ni con él ni con nadie. Eres mío. Mío y de nadie más.",
+        -- respuestas del jugador (botones): cada una tiene su contestación de Tsukiko antes de seguir
+        o = {
+            {"Soy tuyo, Tsukiko", r = {face = "obsesiva", anim = "corazones", t = "Lo sabía. Lo supe desde el primer día. Nunca, nunca, nunca te voy a soltar."}},
+            {"Pero Milo es mi amigo...", r = {face = "yandere", anim = "mirada", milo = true, t = "¿Amigo? Qué gracioso. Bueno... pronto dejará de serlo. Tranquilo, no le dolerá. Mucho."}},
+            {"Me das un poco de miedo", r = {face = "sonrojada", anim = "risa", t = "¿Miedo? Ay, qué mono. Eso es que te importo. Ya te acostumbrarás... no tienes otra opción."}},
+        }},
     {face = "enamorada", anim = "carta", t = "Toma, mi carta. Así me llevas contigo a todas las partidas... y yo te veo siempre. Siempre, siempre."},
     {face = "picara", anim = "beso", gift = true, t = "Ah, y si te pillo charlando con ese payaso... lo sabré. Yo siempre lo sé."},
 }
@@ -81,8 +87,38 @@ end
 local function motionOn(app) return app.data.options.motion ~= false end
 local function smooth(k) k = math.max(0, math.min(1, k)); return k * k * (3 - 2 * k) end
 
--- Cuadro de diálogo de Tsukiko: granate, borde morado doble, espinas en las esquinas y candado de corazón arriba.
+-- Imagen en 9 trozos (esquinas de c px sin estirar; bordes y centro estirados) cubriendo (x, y, w, h).
+local quads = {}
+local function nine(im, x, y, w, h, c, a)
+    local iw, ih = im:getDimensions()
+    local q = quads[im]
+    if not q then
+        q = {}
+        local xs, ys = {0, c, iw - c, iw}, {0, c, ih - c, ih}
+        for j = 1, 3 do for i = 1, 3 do
+            q[#q + 1] = g.newQuad(xs[i], ys[j], xs[i + 1] - xs[i], ys[j + 1] - ys[j], iw, ih)
+        end end
+        quads[im] = q
+    end
+    local s = math.min(1, h / (2 * c + 8), w / (2 * c + 8))   -- cajas pequeñas: esquinas más pequeñas
+    local cs = c * s
+    local dx, dy = {x, x + cs, x + w - cs}, {y, y + cs, y + h - cs}
+    local dw, dh = {cs, w - 2 * cs, cs}, {cs, h - 2 * cs, cs}
+    local sw, sh = {c, iw - 2 * c, c}, {c, ih - 2 * c, c}
+    T.color({1, 1, 1}, a)
+    local n = 0
+    for j = 1, 3 do for i = 1, 3 do
+        n = n + 1
+        g.draw(im, q[n], dx[i], dy[j], 0, dw[i] / sw[i], dh[j] / sh[j])
+    end end
+end
+M.BOX_IMG, M.BTN_IMG, M.CORNER = "art/ui/tsukiko/caja_dialogo.png", "art/ui/tsukiko/boton_respuesta.png", 96
+
+-- Cuadro de diálogo de Tsukiko: con art/ui/tsukiko/caja_dialogo.png si existe (en 9 trozos); si no, dibujado: granate, borde
+-- morado doble, espinas en las esquinas y candado de corazón arriba.
 local function box(app, x, y, w, h, a)
+    local im = load(M.BOX_IMG)
+    if im then nine(im, x - 14, y - 14, w + 28, h + 28, M.CORNER, a); return end
     T.rrect(x + 5, y + 7, w, h, 6, {0, 0, 0}, .45 * a)
     T.rrect(x, y, w, h, 6, BOX, .96 * a)
     g.setLineWidth(3); T.rrect(x, y, w, h, 6, EDGE, a, "line")
@@ -106,6 +142,21 @@ local function box(app, x, y, w, h, a)
     T.icon("heart", hx, hy + 3, 9 * beat, {1, .32, .62}, a)
 end
 
+-- Botón de respuesta de Tsukiko (art/ui/tsukiko/boton_respuesta.png en 9 trozos, o dibujado), con hover que late.
+local function answer(app, id, label, x, y, w, h, a, fn)
+    local over = T.inside(x, y, w, h, app.mx or -1, app.my or -1)
+    local im = load(M.BTN_IMG)
+    local grow = over and 3 or 0
+    if im then nine(im, x - grow, y - grow, w + 2 * grow, h + 2 * grow, 40, a)
+    else
+        T.rrect(x - grow, y - grow, w + 2 * grow, h + 2 * grow, 6, over and {.30, .06, .18} or BOX, .95 * a)
+        g.setLineWidth(2); T.rrect(x - grow, y - grow, w + 2 * grow, h + 2 * grow, 6, over and {1, .45, .75} or EDGE, a, "line"); g.setLineWidth(1)
+        if over then T.icon("heart", x + 18, y + h / 2, 7, {1, .32, .62}, a) end
+    end
+    T.text(label, x + 34, y + h / 2 - 11, "serifR", 18, over and {1, 1, 1} or INK, w - 48, "left", a)
+    T.hit(app, x, y, w, h, fn, id)
+end
+
 function M.start(app)
     if app.modal then return false end
     local st = {i = 1, tt = app.t, t0 = app.t}
@@ -125,10 +176,12 @@ function M.start(app)
         app:play("rare", .9); app:play("chord", .85)
     end
     local function advance()
-        local L = M.LINES[st.i]
+        local L = st.reply or M.LINES[st.i]
         local n = math.floor((app.t - st.tt) * 40)
         local len = utf8 and utf8.len(L.t) or #L.t
         if n < len then st.tt = app.t - 99; return end         -- primer clic: termina de escribir
+        if L.o and not st.reply then return end                 -- tiene que elegir una respuesta
+        st.reply = nil
         if st.i == 4 and not st.gave then st.gave = true; give(); return end
         if st.i >= #M.LINES then st.leave = app.t; return end
         st.i = st.i + 1
@@ -145,7 +198,7 @@ function M.start(app)
         local kout = st.leave and smooth((now - st.leave) / .5) or 0
         if st.leave and kout >= 1 then close(); return end
         local k = kin * (1 - kout)
-        local L = M.LINES[st.i]
+        local L = st.reply or M.LINES[st.i]
         -- velo suave para que se lea (sin tapar del todo el menú: Milo tiene que verse en el título)
         T.fill({.05, 0, .04}, .35 * k)
         -- retrato asomando por la esquina, con respiración
@@ -225,10 +278,24 @@ function M.start(app)
         local typing = utf8 and n < len
         if typing then shown = L.t:sub(1, (utf8.offset(L.t, n + 1) or (#L.t + 1)) - 1) end
         T.text(shown, bx + pad, by + pad + 22, "serifR", 19, INK, bw - 2 * pad, "left", k)
-        if not typing and kin >= 1 then
+        local choosing = L.o and not st.reply and not typing and kin >= 1
+        if choosing then
+            -- respuestas: botones encima del cuadro, entrando uno detrás de otro
+            local bh2, gap = 40, 8
+            local oy = by - (#L.o * (bh2 + gap)) - 10
+            for i, o in ipairs(L.o) do
+                local e = smooth((now - st.tt - (utf8 and utf8.len(L.t) or #L.t) / 40 - i * .08) / .25)
+                answer(app, "tsu_opt" .. i, o[1], bx + 40 + (1 - e) * 30, oy + (i - 1) * (bh2 + gap), bw - 80, bh2, k * e, function()
+                    st.reply = o.r; st.tt = app.t
+                    app:play("tap", .8)
+                    if o.r.milo then app.miloScared = app.t; app:play("thud", .7) end
+                end)
+            end
+        end
+        if not typing and kin >= 1 and not choosing then
             T.text("clic para seguir", bx + bw - 190, by + bh - 26, "serifR", 14, {.85, .6, .9}, 170, "right", (.6 + .4 * math.sin(now * 5)) * k)
         end
-        if kin >= 1 and not st.leave then T.hit(app, T.X0, T.Y0, T.X1 - T.X0, T.Y1 - T.Y0, advance, "tsu_next") end
+        if kin >= 1 and not st.leave and not choosing then T.hit(app, T.X0, T.Y0, T.X1 - T.X0, T.Y1 - T.Y0, advance, "tsu_next") end
     end
     app.modal = m
     app:play("whoosh", .7)
