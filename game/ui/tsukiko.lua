@@ -24,17 +24,17 @@ local BOX, EDGE, INK = {.13, .03, .08}, {.62, .24, .78}, {1, .90, .96}
 
 -- Lo que dice. face = expresión; milo = true: mira a Milo (él se asusta).
 M.LINES = {
-    {face = "feliz", anim = "corazones", t = "Por fin te encuentro. Llevaba muchísimo tiempo mirándote... desde aquí, desde la esquina. Siempre."},
-    {face = "yandere", anim = "mirada", milo = true, t = "Y tú, bufón... ¿qué haces ahí sentado en MI título? Bájate. Ahora."},
-    {face = "posesiva", anim = "abrazo", t = "No vuelvas a hablar con él. Ni con él ni con nadie. Eres mío. Mío y de nadie más.",
+    {face = "feliz", anim = "corazones", t = "Por fin te encuentro :3 Llevaba muchísimo tiempo mirándote... desde aquí, desde la esquina. Siempre ;D"},
+    {face = "yandere", anim = "mirada", milo = true, t = "Y tú, bufón... ¿qué haces ahí sentado en MI título? >:C Bájate. Ahora."},
+    {face = "posesiva", anim = "abrazo", t = "No vuelvas a hablar con él. Ni con él ni con nadie. Eres mío :3 Mío y de nadie más B)",
         -- respuestas del jugador (botones): cada una tiene su contestación de Tsukiko antes de seguir
         o = {
-            {"Soy tuyo, Tsukiko", r = {face = "obsesiva", anim = "corazones", t = "Lo sabía. Lo supe desde el primer día. Nunca, nunca, nunca te voy a soltar."}},
-            {"Pero Milo es mi amigo...", r = {face = "yandere", anim = "mirada", milo = true, t = "¿Amigo? Qué gracioso. Bueno... pronto dejará de serlo. Tranquilo, no le dolerá. Mucho."}},
-            {"Me das un poco de miedo", r = {face = "sonrojada", anim = "risa", t = "¿Miedo? Ay, qué mono. Eso es que te importo. Ya te acostumbrarás... no tienes otra opción."}},
+            {"Soy tuyo, Tsukiko", r = {face = "obsesiva", anim = "corazones", t = "Lo sabía ;D Lo supe desde el primer día. Nunca, nunca, nunca te voy a soltar :3"}},
+            {"Pero Milo es mi amigo...", r = {face = "yandere", anim = "mirada", milo = true, t = "¿Amigo? :v Qué gracioso. Bueno... pronto dejará de serlo >:C Tranquilo, no le dolerá. Mucho :p"}},
+            {"Me das un poco de miedo", r = {face = "sonrojada", anim = "risa", t = "¿Miedo? Ay, qué mono :3 Eso es que te importo. Ya te acostumbrarás... no tienes otra opción ;D"}},
         }},
-    {face = "enamorada", anim = "carta", t = "Toma, mi carta. Así me llevas contigo a todas las partidas... y yo te veo siempre. Siempre, siempre."},
-    {face = "picara", anim = "beso", gift = true, t = "Ah, y si te pillo charlando con ese payaso... lo sabré. Yo siempre lo sé."},
+    {face = "enamorada", anim = "carta", t = "Toma, mi carta :p Así me llevas contigo a todas las partidas... y yo te veo siempre. Siempre, siempre B)"},
+    {face = "picara", anim = "beso", gift = true, t = "Ah, y si te pillo charlando con ese payaso... lo sabré >:C Yo siempre lo sé ;D"},
 }
 M.FPS = 8   -- fotogramas por segundo de sus animaciones
 
@@ -172,7 +172,7 @@ local function answer(app, id, label, x, y, w, h, a, fn)
 end
 
 -- Versión de la presentación: subirla hace que se vuelva a ver una vez (con arte o diálogos nuevos)
-M.INTRO_V = 2
+M.INTRO_V = 3
 
 function M.start(app)
     if app.modal then return false end
@@ -338,6 +338,21 @@ local idleSince
 function M.maybeStart(app)
     if app.mode == "online" or not app.data then return end
     if mem(app).intro == M.INTRO_V then return end   -- (al subir M.INTRO_V vuelve a salir una vez)
+    -- presentación nueva: se le quita la carta (y sus foils, y del mazo) para que te la vuelva a dar ella
+    if mem(app).reset ~= M.INTRO_V then
+        mem(app).reset = M.INTRO_V
+        local d = app.data
+        if d.collection then d.collection[M.CARD] = nil end
+        if type(d.foils) == "table" then d.foils[M.CARD] = nil end
+        if type(d.foilStyles) == "table" then d.foilStyles[M.CARD] = nil end
+        if type(d.foilShow) == "table" then d.foilShow[M.CARD] = nil end
+        if type(d.mazo) == "table" then
+            local keep = {}
+            for _, id in ipairs(d.mazo) do if id ~= M.CARD then keep[#keep + 1] = id end end
+            d.mazo = keep
+        end
+        pcall(function() app:save() end)
+    end
     local o = app.data.options or {}
     if not o.milo_intro or app.modal or app.guide or app.trans then idleSince = nil; return end
     idleSince = idleSince or app.t

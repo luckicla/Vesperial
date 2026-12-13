@@ -47,3 +47,6 @@ Añadidos (dic 2026)
 Música: music/hoguera.ogg, de timkahn (Freesound 885955).
 Partículas (art/particulas) y patrones (art/patrones): Kenney (kenney.nl), CC0.
 Si algún sonido de Freesound es CC BY, hay que nombrar a su autor en los créditos del juego.
+
+aplauso.ogg   aplauso del público (lo pasó Armen): jugadones en combate (golpe de 10 o más, racha de 15 de daño o 5 golpes en un
+              turno, póker o escaleras de color tuyas; una vez por turno) y premios locos (foil épico o legendario, Black).

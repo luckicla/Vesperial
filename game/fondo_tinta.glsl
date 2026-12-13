@@ -30,7 +30,7 @@ LP vec4 effect(LP vec4 tint, Image tex, LP vec2 st, LP vec2 screen) {
   vec2 c = vec2(asp * .5, .5);
   vec2 p0 = screen / uRes.y;
   // bombeo: un poco de acercamiento hacia el centro con cada bombo
-  p0 = c + (p0 - c) * (1. - .03 * uPump) - uPush;
+  p0 = c + (p0 - c) * (1. - .016 * uPump) - uPush;
   float t = uFlowT;
 
   // --- orden: el espacio se retuerce en remolino alrededor del centro (como el fondo antiguo) ---
@@ -45,20 +45,7 @@ LP vec4 effect(LP vec4 tint, Image tex, LP vec2 st, LP vec2 screen) {
   vec2 rr = vec2(fbm(p * 2.1 + 3.2 * q + vec2(1.7, 9.2) + t * .1), fbm(p * 2.1 + 3.2 * q + vec2(8.3, 2.8) - t * .08));
   float f = fbm(p * 1.7 + 3.4 * rr);
 
-  // --- formas irregulares de pintura (solo cuando la tinta se organiza) ---
-  if (uOrder > .01) {
-    vec2 uv = (pw - c) * 15.;
-    vec2 uv2 = vec2(uv.x + uv.y);
-    float tt = t * 2.;
-    for (int i = 0; i < 5; i++) {
-      uv2 += sin(max(uv.x, uv.y)) + uv;
-      uv += .5 * vec2(cos(5.1123314 + .353 * uv2.y + tt * .131121), sin(uv2.x - .113 * tt));
-      uv -= cos(uv.x + uv.y) - sin(uv.x * .711 - uv.y);
-    }
-    float paint = clamp(length(uv) * .035, 0., 1.4);
-    float pf = smoothstep(-.15, 1.15, paint * .9 + (f - .5) * .85);
-    f = mix(f, .2 + pf * .7, uOrder * .75);
-  }
+  // (sin las formas de pintura del fondo antiguo: en combate la tinta solo se arremolina)
 
   float body = smoothstep(.46, .66, f);
   float rim = 1. - smoothstep(0., .022 + .01 * uOrder, abs(f - .56));

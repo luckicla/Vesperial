@@ -1,9 +1,10 @@
 -- Estilos de foil: cada copia foil de una carta tiene SU estilo, sorteado al conseguirla (sobres del Bazar y, en
--- Vesperal Online, en el servidor: supabase/migrations/0040_foil_por_carta.sql con los MISMOS pesos).
+-- Vesperal Online, en el servidor: supabase/migrations/0040_foil_por_carta.sql y 0057_foils_nuevos.sql con los MISMOS pesos).
 -- Cuanto más bonito el estilo, más raro (y más espectacular la animación al conseguirlo: ui/foilfx.lua).
 --
---   FS.LIST                      los 8 estilos, de más común a más raro: {id, idx (uStyle del shader), name, tier, weight, color, text}
---   FS.byId[id]                  estilo por id ("foil", "gold", "holo", "frost", "poly", "aurora", "glass", "eclipse")
+--   FS.LIST                      los 14 estilos, de más común a más raro: {id, idx (uStyle del shader), name, tier, weight, color, text}
+--   FS.byId[id]                  estilo por id ("foil", "gold", "holo", "frost", "engrave", "petals", "tiles", "poly", "ink",
+--                                "scales", "aurora", "glass", "chips", "eclipse")
 --   FS.TIERS[t]                  rareza del estilo: {name, color} (1 Común .. 5 Legendario)
 --   FS.roll(rnd)                 sortea un estilo (rnd() en [0, 1); por defecto love.math.random o math.random)
 --   FS.reconcile(d, rnd)         deja d.foilStyles[id] (lista, una entrada por copia foil) cuadrado con d.foils[id]
@@ -21,30 +22,44 @@ FS.TIERS = {
     {name = "Legendario", color = {1.0, .78, .36}},
 }
 
--- idx: número del efecto en ui/cardfx.lua (uStyle). Los 4 primeros conservan su número de siempre.
--- weight: probabilidad en tantos por mil (suman 1000). ¡Igual que en el servidor (0040)!
+-- idx: número del efecto en ui/cardfx.lua (uStyle). Los 4 primeros conservan su número de siempre; los 6 de la segunda
+-- tanda (Tinta, Grabado, Escamas, Pétalos, Azulejos, Fichas) van del 8 al 13.
+-- weight: probabilidad en tantos por mil (suman 1000). ¡Igual que en el servidor (0040 y 0057)! El orden de la lista es el
+-- rango (1 el más común): el peso nunca sube y la rareza (tier) nunca baja al avanzar.
 FS.LIST = {
-    {id = "foil",    idx = 0, name = "Foil",         tier = 1, weight = 340, color = {.62, .84, 1.0},
+    {id = "foil",    idx = 0,  name = "Foil",         tier = 1, weight = 245, color = {.62, .84, 1.0},
      text = "Lámina plateada y azul con bandas de reflejo."},
-    {id = "gold",    idx = 4, name = "Pan de oro",   tier = 1, weight = 220, color = {1.0, .80, .36},
+    {id = "gold",    idx = 4,  name = "Pan de oro",   tier = 1, weight = 160, color = {1.0, .80, .36},
      text = "Oro batido a martillo: cada golpe atrapa la luz."},
-    {id = "holo",    idx = 1, name = "Holográfico",  tier = 2, weight = 160, color = {.96, .46, .82},
+    {id = "holo",    idx = 1,  name = "Holográfico",  tier = 2, weight = 110, color = {.96, .46, .82},
      text = "Película rojo-violeta con rejilla de rombos y chispas."},
-    {id = "frost",   idx = 5, name = "Escarcha",     tier = 2, weight = 110, color = {.64, .94, 1.0},
+    {id = "frost",   idx = 5,  name = "Escarcha",     tier = 2, weight = 90,  color = {.64, .94, 1.0},
      text = "Facetas de hielo que refractan y copos que titilan."},
-    {id = "poly",    idx = 2, name = "Polícromo",    tier = 3, weight = 80,  color = {.62, 1.0, .52},
+    {id = "engrave", idx = 9,  name = "Grabado",      tier = 2, weight = 70,  color = {.84, .88, .96},
+     text = "Líneas finas de billete grabado que brillan al pasar la luz."},
+    {id = "petals",  idx = 11, name = "Pétalos",      tier = 2, weight = 65,  color = {1.0, .62, .78},
+     text = "Pétalos rosas que caen girando sobre la carta."},
+    {id = "tiles",   idx = 12, name = "Azulejos",     tier = 2, weight = 60,  color = {.40, .62, 1.0},
+     text = "Mosaico de azulejos que se revela en una onda."},
+    {id = "poly",    idx = 2,  name = "Polícromo",    tier = 3, weight = 50,  color = {.62, 1.0, .52},
      text = "Arcoíris saturado que fluye por toda la carta."},
-    {id = "aurora",  idx = 6, name = "Aurora",       tier = 3, weight = 50,  color = {.36, 1.0, .72},
+    {id = "ink",     idx = 8,  name = "Tinta",        tier = 3, weight = 40,  color = {.66, .42, 1.0},
+     text = "Vetas de tinta violeta que fluyen con un filo dorado."},
+    {id = "scales",  idx = 10, name = "Escamas",      tier = 3, weight = 35,  color = {.40, .92, .80},
+     text = "Escamas de dragón tornasoladas que cambian de color en ola."},
+    {id = "aurora",  idx = 6,  name = "Aurora",       tier = 3, weight = 30,  color = {.36, 1.0, .72},
      text = "Cortinas de aurora boreal bajo un cielo de estrellas."},
-    {id = "glass",   idx = 7, name = "Vidriera",     tier = 4, weight = 30,  color = {.98, .40, .46},
+    {id = "glass",   idx = 7,  name = "Vidriera",     tier = 4, weight = 20,  color = {.98, .40, .46},
      text = "Vidriera de colores con plomo: la luz la atraviesa."},
-    {id = "eclipse", idx = 3, name = "Eclipse",      tier = 5, weight = 10,  color = {.80, .56, 1.0},
+    {id = "chips",   idx = 13, name = "Fichas",       tier = 4, weight = 15,  color = {.36, .86, .46},
+     text = "Fichas de casino que caen girando sobre un tapete verde."},
+    {id = "eclipse", idx = 3,  name = "Eclipse",      tier = 5, weight = 10,  color = {.80, .56, 1.0},
      text = "Negativo de noche con corona dorada y polvo de estrellas."},
 }
 FS.byId, FS.byIdx, FS.order = {}, {}, {}
 local total = 0
 for i, s in ipairs(FS.LIST) do
-    s.rank = i                 -- 1 el más común .. 8 el más raro
+    s.rank = i                 -- 1 el más común .. 14 el más raro
     FS.byId[s.id] = s
     FS.byIdx[s.idx] = s
     total = total + s.weight
@@ -140,7 +155,7 @@ function FS.reconcile(d, rnd)
     if old then d.foilStyle = nil end
     if type(d.foilShow) == "table" then
         for id, s in pairs(d.foilShow) do
-            local ok = false
+            local ok = s == "normal" or s == "full"   -- (elegir la copia normal o la full art en el álbum también vale)
             for _, x in ipairs(fs[id] or {}) do if x == s then ok = true end end
             if not ok then d.foilShow[id] = nil end
         end

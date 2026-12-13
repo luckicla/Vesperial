@@ -1887,7 +1887,13 @@ function V.variant(id, cos)
     end
     local pr = V.profile
     if not pr then return false, false end
-    return (pr.foils and (pr.foils[id] or 0) > 0) or false, (pr.fullarts and (pr.fullarts[id] or 0) > 0) or false
+    local hasF = (pr.foils and (pr.foils[id] or 0) > 0) or false
+    local hasU = (pr.fullarts and (pr.fullarts[id] or 0) > 0) or false
+    -- copia elegida en el álbum (foilShow): «normal» = sin foil aunque tengas foils; «full» = la full art sin foil
+    local pick = type(pr.foilShow) == "table" and pr.foilShow[id] or nil
+    if pick == "normal" then return false, false end
+    if pick == "full" and hasU then return false, true end
+    return hasF, hasU
 end
 
 -- Estilo de foil de una carta: el que pida la vista (o.foilStyle: la copia concreta, p. ej. la que sale de un sobre o
@@ -3750,15 +3756,51 @@ end
 -- de luz y un filo brillante. Con varios estados, el contorno se reparte a partes iguales (desde el centro de abajo, en sentido
 -- horario: con dos queda mitad izquierda / mitad derecha, como sus fichas de encima). Cada uno se mueve a su manera: la Égida
 -- tiene un destello que la recorre, Aturdida va a trazos que avanzan, Enamorada late y el Veneno lleva burbujas.
+-- Destello de luz que recorre una línea (pts: x1,y1,x2,y2...): cabeza brillante y estela que se apaga, como luz que corre
+-- por el filo. head: 0..1 por dónde va; len: largo de la estela (fracción de la línea); w: grosor de la cabeza.
+function V.glint(pts, head, len, col, w, a)
+    local n = #pts / 2
+    if n < 2 or (a or 1) <= 0 then return end
+    local hk = math.max(1, math.min(n - 1, math.floor(head * (n - 1)) + 1))
+    local tail = math.max(2, math.floor(len * n))
+    local mode = g.getBlendMode()
+    g.setBlendMode("add")
+    for j = 0, tail - 1 do
+        local k = hk - j
+        if k < 1 then k = k + (n - 1) end
+        local k2 = k + 1
+        if k2 > n then k2 = 2 end
+        local f = 1 - j / tail                    -- 1 en la cabeza, 0 al final de la estela
+        local ff = f * f
+        g.setLineWidth(w * (.45 + .55 * f) * 2.6); T.color(col, .10 * ff * (a or 1))
+        g.line(pts[k * 2 - 1], pts[k * 2], pts[k2 * 2 - 1], pts[k2 * 2])
+        g.setLineWidth(w * (.45 + .55 * f)); T.color(col, .75 * ff * (a or 1))
+        g.line(pts[k * 2 - 1], pts[k * 2], pts[k2 * 2 - 1], pts[k2 * 2])
+        if j < tail * .35 then
+            g.setLineWidth(math.max(1, w * .35)); T.color({1, 1, 1}, .8 * ff * (a or 1))
+            g.line(pts[k * 2 - 1], pts[k * 2], pts[k2 * 2 - 1], pts[k2 * 2])
+        end
+    end
+    g.setBlendMode(mode)
+end
+-- Puntos del contorno de un rectángulo redondeado centrado en 0,0 (para V.glint desde fuera, p. ej. los huecos de la mesa).
+function V.rectPoints(w, h, rad, n) return ringPoints(w, h, rad, n or 160) end
+
 function V.statusRing(effs, W, h, P, a, loveK)
     local t = V.animTime() or 0
     local n = #effs
-    local pad = math.max(3, W * .025)
-    local pts = ringPoints(W + 2 * pad, h + 2 * pad, W * .17, 200)   -- esquinas bien redondeadas (ni cuadrado ni círculo)
+    -- pegado al marco de la carta: mismo tamaño y mismas esquinas que su contorno (un pelo por fuera)
+    local pad = math.max(1, W * .006)
+    local pts = ringPoints(W + 2 * pad, h + 2 * pad, W * .093, 220)   -- (el mismo radio que la sombra y el destello de la carta)
     local np = #pts / 2 - 1
     local oldStyle, oldJoin = g.getLineStyle(), g.getLineJoin()
     g.setLineStyle("smooth"); g.setLineJoin("bevel")
     local mode = g.getBlendMode()
+    -- el bombo de la música (ui/backdrop.lua) acelera un poco los destellos y aviva el filo
+    local pump, kicks = 0, 0
+    local okB, Bk = pcall(require, "ui.backdrop")
+    if okB and Bk.beat then pump, kicks = Bk.beat() end
+    pump = math.min(1, pump or 0)
     for i, e in ipairs(effs) do
         local st = V.STATUS[e]
         local i0, i1 = math.floor((i - 1) / n * np), math.floor(i / n * np)
@@ -3766,66 +3808,29 @@ function V.statusRing(effs, W, h, P, a, loveK)
         for k = i0, i1 do seg[#seg + 1] = pts[k * 2 + 1]; seg[#seg + 1] = pts[k * 2 + 2] end
         if #seg >= 4 then
             local al = (a or 1) * (e == "love" and (loveK or 1) or 1)
-            local beat = e == "love" and (.6 + .4 * math.max(0, math.sin(t * 5.2)) ^ 4) or 1
-            -- halo (suma) y sombra fina por fuera para que se lea sobre cualquier fondo
+            -- halo suave por fuera y sombra fina para que se lea sobre cualquier fondo
             g.setBlendMode("alpha")
-            g.setLineWidth(W * .055); T.color({0, 0, 0}, .30 * al); g.line(seg)
+            g.setLineWidth(W * .03); T.color({0, 0, 0}, .28 * al); g.line(seg)
             g.setBlendMode("add")
-            g.setLineWidth(W * .07); T.color(st.glow, .16 * al * beat); g.line(seg)
-            g.setLineWidth(W * .035); T.color(st.col, .35 * al * beat); g.line(seg)
+            g.setLineWidth(W * .05); T.color(st.glow, (.12 + .10 * pump) * al); g.line(seg)
             g.setBlendMode("alpha")
+            -- el filo: línea fina del color del estado (Aturdida, a trazos)
             if st.dashed then
-                -- trazos que avanzan por el borde (cinta de peligro suave)
                 local step = 6
                 local off = math.floor(t * 18) % (step * 2)
-                for k = 1, #seg / 2 - 1, 1 do
+                for k = 1, #seg / 2 - 1 do
                     if (k + off) % (step * 2) < step then
-                        g.setLineWidth(W * .028); T.color(st.col, .95 * al)
+                        g.setLineWidth(W * .02); T.color(st.col, .95 * al)
                         g.line(seg[k * 2 - 1], seg[k * 2], seg[k * 2 + 1], seg[k * 2 + 2])
                     end
                 end
             else
-                g.setLineWidth(W * .022); T.color(st.col, .95 * al); g.line(seg)
-                g.setLineWidth(math.max(1, W * .008)); T.color({1, 1, 1}, .55 * al); g.line(seg)
+                g.setLineWidth(W * .018); T.color(st.col, .95 * al); g.line(seg)
             end
-            -- brillos que recorren el borde AL RITMO de la música (ui/backdrop.lua, B.beat): avanzan a saltos con cada bombo
-            -- y se encienden más en el golpe; sin música, avanzan solos y despacio
-            local cnt = #seg / 2
-            local pump, kicks = 0, 0
-            local okB, Bk = pcall(require, "ui.backdrop")
-            if okB and Bk.beat then pump, kicks = Bk.beat() end
-            local beatPos = (kicks or 0) * .125 + (1 - math.exp(-(1 - math.min(1, pump * 1.2)) * 3)) * .125
+            -- destello de luz que recorre el filo (dos, opuestos), al ritmo
             for sp = 0, 1 do
-                local f = ((pump > 0 and beatPos or t * .3) + sp * .5 + i * .27) % 1
-                local k = math.max(1, math.min(cnt, math.floor(f * cnt) + 1))
-                local glowA = (.55 + .45 * math.min(1, pump * 1.5)) * al
-                g.setBlendMode("add")
-                T.color(st.glow, .75 * glowA)
-                g.circle("fill", seg[k * 2 - 1], seg[k * 2], W * (.03 + .02 * pump))
-                T.color({1, 1, 1}, .7 * glowA)
-                g.circle("fill", seg[k * 2 - 1], seg[k * 2], W * .013)
-                -- estela corta detrás del brillo
-                for tr = 1, 5 do
-                    local kk = k - tr
-                    if kk >= 1 then
-                        T.color(st.glow, .45 * glowA * (1 - tr / 6))
-                        g.circle("fill", seg[kk * 2 - 1], seg[kk * 2], W * .018 * (1 - tr / 7))
-                    end
-                end
-                g.setBlendMode("alpha")
-            end
-            -- todo el borde late un poco con el bombo
-            if pump > .02 then
-                g.setBlendMode("add"); g.setLineWidth(W * .05); T.color(st.glow, .18 * pump * al); g.line(seg); g.setBlendMode("alpha")
-            end
-            if st.bubbles then
-                for b = 1, 4 do
-                    local f = (t * .25 + b / 4) % 1
-                    local k = math.max(1, math.min(cnt, math.floor(f * cnt) + 1))
-                    local rr = W * (.012 + .01 * math.sin(t * 4 + b))
-                    T.color(st.glow, .85 * al)
-                    g.circle("fill", seg[k * 2 - 1], seg[k * 2] - math.sin(t * 3 + b) * 2, rr)
-                end
+                local head = (t * (.32 + .25 * pump) + sp * .5 + i * .23) % 1
+                V.glint(seg, head, .22, st.glow, W * .022, (.75 + .25 * pump) * al)
             end
         end
     end

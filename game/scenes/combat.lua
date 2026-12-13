@@ -235,56 +235,10 @@ local function jesterSays(side, text, face, lane, id, col)
         {font = tsu and "serifR" or "body", life = 3.2, rise = 14, bubble = bub, cps = 38})
 end
 -- Tsukiko (yandere): sus frases al seducir, al recibir un golpe y al envenenar. Color morado; caras de art/blackcard/s4_tsukiko.
--- Animación de «Turno del rival»: franja carmesí que se abre de golpe, título que entra desde la derecha con rebote, el nombre
--- del rival desde la izquierda, latido rojo en los bordes de la pantalla y la franja que se cierra al final.
+-- Animación de «Turno del rival»: ui/rivalturn.lua (la misma en el duelo online y en todos contra todos)
+local RTurn = require("ui.rivalturn")
 local function drawRivalTurn()
-    local rt = view and view.rivalTurn
-    if not rt then return end
-    local k = (app.t - rt.t0) / rt.dur
-    if k >= 1 then view.rivalTurn = nil; return end
-    local function sm(x) x = math.max(0, math.min(1, x)); return x * x * (3 - 2 * x) end
-    local function back(x) x = math.max(0, math.min(1, x)); local c = 1.7; return 1 + (c + 1) * (x - 1) ^ 3 + c * (x - 1) ^ 2 end
-    local open = sm(k / .14) * (1 - sm((k - .82) / .18))          -- alto de la franja (0..1)
-    local cy, bh = 330, 132
-    -- latido rojo en los bordes
-    local pul = (1 - k) * (.5 + .5 * math.sin(app.t * 14))
-    T.fill({.55, .02, .04}, .10 * open + .06 * pul * open)
-    for i = 0, 4 do
-        local m = 20 + i * 26
-        T.color({.35, 0, .02}, .06 * open)
-        g.rectangle("fill", T.X0, T.Y0, T.X1 - T.X0, m)
-        g.rectangle("fill", T.X0, T.Y1 - m, T.X1 - T.X0, m)
-    end
-    if open <= .01 then return end
-    -- franja
-    local h = bh * open
-    g.push()
-    g.translate(640, cy); g.rotate(-.05); g.translate(-640, -cy)
-    T.color({.10, .01, .03}, .88)
-    g.rectangle("fill", T.X0 - 60, cy - h / 2, T.X1 - T.X0 + 120, h)
-    -- bandas que corren por dentro
-    T.color({.45, .04, .08}, .35)
-    for i = 0, 7 do
-        local x = T.X0 - 200 + ((app.t * 900 + i * 260) % (T.X1 - T.X0 + 400))
-        g.polygon("fill", x, cy - h / 2, x + 60, cy - h / 2, x + 20, cy + h / 2, x - 40, cy + h / 2)
-    end
-    T.color({1, .30, .26}, .95)
-    g.rectangle("fill", T.X0 - 60, cy - h / 2 - 3, T.X1 - T.X0 + 120, 3)
-    g.rectangle("fill", T.X0 - 60, cy + h / 2, T.X1 - T.X0 + 120, 3)
-    T.color({1, .75, .4}, .5)
-    g.rectangle("fill", T.X0 - 60, cy - h / 2 + 3, T.X1 - T.X0 + 120, 1)
-    g.pop()
-    -- título y nombre
-    local tin = back((k - .06) / .22)
-    local tout = sm((k - .80) / .14)
-    local tx = 640 + (1 - tin) * 700 - tout * 900
-    local a = math.min(1, (k - .06) / .08) * (1 - tout)
-    if a > 0 then
-        local shake = (k < .3) and math.sin(app.t * 70) * 3 * (1 - k / .3) or 0
-        T.shadowText("TURNO DEL RIVAL", tx - 600 + shake, cy - 50, "display", 64, {1, .32, .28}, 1200, "center", a)
-        local nx = 640 - (1 - sm((k - .14) / .2)) * 600 + tout * 600
-        T.text(rt.name or "", nx - 600, cy + 22, "ui", 22, {1, .85, .8}, 1200, "center", a)
-    end
+    if view and view.rivalTurn and not RTurn.draw(app, view.rivalTurn) then view.rivalTurn = nil end
 end
 local TSU_COL = {.80, .48, 1}
 local TSU = {
@@ -493,6 +447,11 @@ local function onEvent(kind, d)
                 c.hits, c.dmg, c.t = c.hits + 1, c.dmg + d.n, app.t
                 view.combo = c
                 app:play("ding", 1 + math.min(8, c.hits) * .09)
+                -- jugadón: un golpe enorme o una buena racha en el mismo turno => aplauso del público (una vez por turno)
+                if (d.n >= 10 or c.dmg >= 15 or c.hits >= 5) and view.applause ~= f.round then
+                    view.applause = f.round
+                    app:play("aplauso")
+                end
             end
             if d.n >= 4 then view.hitstop = app.t + .09 end
             X.float(fx, h.x, h.y, "-" .. d.n, T.red, 48 + math.min(30, d.n * 3))
@@ -623,6 +582,11 @@ local function onEvent(kind, d)
             straight="mano_escalera", flush="mano_color", full="mano_full", four="mano_poker", sflush="mano_escalera_color", five="mano_escalera_real"}
         local hk = d.res.key or (P.hands[d.res.order] and P.hands[d.res.order].key)
         local A2 = package.loaded["audio"]
+        -- manos de leyenda tuyas (póker, escalera de color, escalera real): aplauso
+        if d.side == "p" and (hk == "four" or hk == "sflush" or hk == "five") and view.applause ~= f.round then
+            view.applause = f.round
+            app:play("aplauso")
+        end
         if hk and HAND_SFX[hk] and A2 and A2.files and A2.files[HAND_SFX[hk]] then app:play(HAND_SFX[hk])
         else for i = 1, math.min(5, d.res.order) do app:play("ding", .8 + i * .12) end end
         local side = d.side == "p" and f.p or f.e
@@ -1269,13 +1233,14 @@ local function drawSlot(side, lane, highlight)
             g.line(q[1], q[2] + q[4] * L, q[1], q[2], q[1] + q[3] * L, q[2])
         end
         g.setLineWidth(1)
-        -- destello que recorre el borde del hueco
-        local per = 2 * (w + h)
-        local d = ((rt * 60 + lane * 70) % per)
-        local px, py
-        if d < w then px, py = x + d, y elseif d < w + h then px, py = x + w, y + d - w
-        elseif d < 2 * w + h then px, py = x + w - (d - w - h), y + h else px, py = x, y + h - (d - 2 * w - h) end
-        g.setBlendMode("add"); T.color(c, .35); g.circle("fill", px, py, 5); T.color({1, 1, 1}, .25); g.circle("fill", px, py, 2); g.setBlendMode("alpha")
+        -- destello de luz que recorre el borde del hueco (V.glint: luz con estela, no una bolita)
+        S.slotPts = S.slotPts or {}
+        local key = math.floor(w) .. "x" .. math.floor(h)
+        local base = S.slotPts[key]
+        if not base then base = V.rectPoints(w, h, 14, 140); S.slotPts[key] = base end
+        local pts = {}
+        for q = 1, #base, 2 do pts[q] = base[q] + x + w / 2; pts[q + 1] = base[q + 1] + y + h / 2 end
+        V.glint(pts, (rt * .22 + lane * .17 + (side == "e" and .5 or 0)) % 1, .2, c, 2.2, .7 + .3 * pump)
         -- palo que flota y gira despacio
         g.push(); g.translate(x + w / 2, y + h / 2 + math.sin(ph * .8) * 3); g.scale(1 + .06 * pump)
         T.suitIcon(4, 0, 0, 14, c, .14 + .08 * br)

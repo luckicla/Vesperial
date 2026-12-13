@@ -578,17 +578,29 @@ function S.openCardView(app, id, ox, oy, ow, readonly)
             local shown = FStyles.shown(app.data, id)
             for i, v in ipairs(vers) do
                 local vx = x + ((i - 1) - (n - 1) / 2) * (w * fit + GAP * fit) * e
-                local mark = (v.style and v.style == shown and n > 2) and (FStyles.byId[v.style].color) or nil
+                local pick = type(app.data.foilShow) == "table" and app.data.foilShow[id] or nil
+                local chosen = (v.style and v.style == shown and pick ~= "normal" and pick ~= "full")
+                    or (pick == "normal" and not v.foil and not v.full) or (pick == "full" and v.full)
+                local mark = (chosen and n > 1) and (v.style and FStyles.byId[v.style].color or T.gold) or nil
                 local vo, vy = U.hoverTilt(app, "zoom" .. i, vx, y, w * fit, {shadow=true, glow=(i == 1 and T.gold) or mark, glowPulse=.4,
                     foil=v.foil, foilStyle=v.style, full=v.full, prio=true, top=true}, true)
                 V.card(id, false, vx, vy, w * fit, vo)
                 -- tocar un foil: esa copia es la que se ve en todas partes (mano, mesa, mazo, álbum)
-                if v.style and e >= 1 then
+                -- (también la normal o la full art: aunque tengas foils puedes jugar con la copia normal)
+                if e >= 1 and n > 1 and (v.style or not v.foil) then
                     T.hit(app, vx - w * fit / 2, y - w * fit * .7, w * fit, w * fit * 1.4, function()
                         app.data.foilShow = type(app.data.foilShow) == "table" and app.data.foilShow or {}
-                        app.data.foilShow[id] = v.style
+                        if v.style then
+                            app.data.foilShow[id] = v.style
+                            app:notify("Tu carta se verá con el foil " .. FStyles.byId[v.style].name .. ".", FStyles.byId[v.style].color)
+                        elseif v.full then
+                            app.data.foilShow[id] = "full"
+                            app:notify("Tu carta se verá en full art.", T.gold)
+                        else
+                            app.data.foilShow[id] = "normal"
+                            app:notify("Tu carta se verá normal, sin foil.", T.gold)
+                        end
                         app:save(); app:play("chord", 1.2)
-                        app:notify("Tu carta se verá con el foil " .. FStyles.byId[v.style].name .. ".", FStyles.byId[v.style].color)
                     end)
                 end
             end

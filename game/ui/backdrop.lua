@@ -102,7 +102,14 @@ local function grooveStep(app, dt, key)
         local kt, kk
         if idx > 0 then kt, kk = ks[idx], kf[idx] or .8
         elseif #ks > 0 then kt, kk = ks[#ks] - (data.dur or 0), kf[#ks] or .8 end   -- (justo después de volver a empezar)
-        groove.pump = kt and (kk * math.exp(-(pos - kt) * 8)) or 0
+        -- latido suave: un toque ligero en cada bombo (se va despacio, sin «BOOM») más la energía real de los graves y de
+        -- las notas en ese instante, para que siga la canción entera y no solo el tempo
+        local kick = kt and (kk * math.exp(-(pos - kt) * 4.5)) or 0
+        local env = math.max(0, (groove.b or 0) - .25) / .75 * .6 + math.max(0, (groove.o or 0) - .2) / .8 * .4
+        local target = .35 * kick + .65 * env
+        local cur0 = groove.pump or 0
+        -- sube rápido pero no de golpe (40 ms) y baja suave (250 ms)
+        groove.pump = cur0 + (target - cur0) * math.min(1, dt * (target > cur0 and 25 or 4))
         if idx ~= groove.kidx then groove.kidx = idx; if idx > 0 then groove.kicks = groove.kicks + 1 end end
         -- golpes grandes y cambios de sección: se detectan al pasar por ellos
         local lp = groove.lastPos
@@ -181,7 +188,7 @@ function B.suddenPalette(pal, k)
 end
 
 -- Paleta de tinta y cuánto se «organiza» (0 = tinta suelta, 1 = remolino de combate) de cada pantalla.
-local ORDER = {combat = 1, map = .45, reward = .55, event = .35, newrun = .2, rest = .3, shop = .35, summary = .4, cashout = .4, opening = .6}
+local ORDER = {combat = .7, map = .45, reward = .55, event = .35, newrun = .2, rest = .3, shop = .35, summary = .4, cashout = .4, opening = .6}
 local function inkPalette(app, key)
     if app.defeatAt then return TB.derrota end
     return INK[key] or TB[sceneMap[key] or "hub"]

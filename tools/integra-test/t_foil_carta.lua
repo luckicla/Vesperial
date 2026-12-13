@@ -27,7 +27,7 @@ local K = require("data.content")
 local SRV = os.getenv("SRV") or "../../../srv-integra"
 
 -- 1) estilos -------------------------------------------------------------------------------------------------------------
-check(#FSt.LIST == 8, "8 estilos")
+check(#FSt.LIST == 14, "14 estilos")
 check(FSt.TOTAL == 1000, "los pesos suman 1000")
 local ids, prevW = {}, math.huge
 for i, s in ipairs(FSt.LIST) do

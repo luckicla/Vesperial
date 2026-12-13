@@ -121,6 +121,8 @@ function FF.crazy(app, fx, st, x, y, w, o)
     o = o or {}
     local jester = o.jester == true
     local I = jester and 6 or st.tier
+    -- algo muy loco (foil épico o legendario, o una Black): aplauso del público
+    if jester or (st.tier or 0) >= 4 then app:play("aplauso") end
     local m = {t0 = app.t, I = I, jester = jester, color = st.color, motion = motionOn(app),
         dur = jester and 6.2 or (1.5 + .4 * I)}
     st.crazy = m

@@ -727,6 +727,11 @@ local function onView(old, new)
             st.combo = nil
             st.pokerDeal = app.t
             st.hitBy = nil
+        elseif old and new.active and new.active ~= m and not new.over then
+            -- turno de otro jugador: la misma animación que en el duelo (ui/rivalturn.lua), algo más corta
+            st.rivalTurn = require("ui.rivalturn").new(app, nameOf(new.active), .9 * speed() + .3)
+            if old.active == m then app:play("campana") end
+            app:play("swoosh", .9)
         end
     end
     -- cartas de póker nuevas
@@ -1930,6 +1935,7 @@ local function drawScene(a)
         T.text(line, TABLE.x + TABLE.w / 2 - tw / 2, 517, "ui", 15, lcol, tw, "center")
     end
     X.drawBanners(st.fx)
+    if st.rivalTurn and not require("ui.rivalturn").draw(app, st.rivalTurn) then st.rivalTurn = nil end
     SD.draw(app, st.sd, nil)   -- cartel central; el indicador fijo ya lo pinta la mesa (v.sudden)
     drawStandings()
     if v.over and not st.standOpen and st.standT then

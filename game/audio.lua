@@ -606,7 +606,7 @@ function A.load(tick)
         loadRecorded(name)
         step()
     end
-    for _, extra in ipairs({"burn", "shuffle", "swoosh", "campana", "coin", "milo_seducir", "milo_risita", "milo_quejido", "tsukiko_risa_dulce", "tsukiko_susurro", "tsukiko_veneno", "reliquia_activar", "muerte_subita", "mejorar_carta", "mano_carta_alta", "mano_pareja", "mano_doble_pareja", "mano_trio", "mano_escalera", "mano_color", "mano_full", "mano_poker", "mano_escalera_color", "mano_escalera_real"}) do loadRecorded(extra); step() end
+    for _, extra in ipairs({"burn", "shuffle", "swoosh", "campana", "coin", "milo_seducir", "milo_risita", "milo_quejido", "tsukiko_risa_dulce", "tsukiko_susurro", "tsukiko_veneno", "reliquia_activar", "muerte_subita", "mejorar_carta", "mano_carta_alta", "mano_pareja", "mano_doble_pareja", "mano_trio", "mano_escalera", "mano_color", "mano_full", "mano_poker", "mano_escalera_color", "mano_escalera_real", "aplauso"}) do loadRecorded(extra); step() end
     A.tracks = {}
     for _, key in ipairs(A.TRACKS) do
         local path = "music/" .. key .. ".ogg"
@@ -625,7 +625,7 @@ function A.load(tick)
 end
 
 -- volumen relativo de algunos efectos (swoosh: de fondo, que acompañe sin cansar)
-A.SFX_GAIN = {swoosh = .45}
+A.SFX_GAIN = {swoosh = .45, aplauso = .8}
 function A.play(name, volume, pitch)
     local rec = A.files[name]
     if volume and A.SFX_GAIN[name] then volume = volume * A.SFX_GAIN[name] end
