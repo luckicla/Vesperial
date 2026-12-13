@@ -6,10 +6,12 @@ precision highp float;
 #else
 #define LP
 #endif
-// Fondo de TINTA para las pantallas del menú (ui/backdrop.lua): manchas de tinta que se abren despacio en agua, con filamentos
-// finos, bordes marcados y grano de papel. Un color por pantalla (uC0 oscuro, uC1 agua, uC2 tinta, uGold brillo de los bordes).
+// Fondo de TINTA de todo el juego (ui/backdrop.lua). La tinta se abre despacio en agua, con filamentos y bordes marcados.
+// uOrder (0..1): cuánto se «organiza». 0 = tinta suelta (menú); 1 = remolino de pintura con formas irregulares (combate).
+// La música la mueve: uPump (bombo: se acerca un poco y se ilumina), uSpin (giro), uHit (golpes grandes), uPulse (onda de luz).
 uniform vec2 uRes; uniform float uTime, uFlowT, uStars;
 uniform vec3 uC0, uC1, uC2, uGold;
+uniform float uOrder, uSpin, uPump, uHit, uPulse, uPulseR, uSwirl;
 
 float hash12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 float vnoise(vec2 p) {
@@ -23,31 +25,60 @@ float fbm(vec2 p) {
 }
 
 LP vec4 effect(LP vec4 tint, Image tex, LP vec2 st, LP vec2 screen) {
-  vec2 p = screen / uRes.y;
+  float asp = uRes.x / uRes.y;
+  vec2 c = vec2(asp * .5, .5);
+  vec2 p0 = screen / uRes.y;
+  // bombeo: un poco de acercamiento hacia el centro con cada bombo
+  p0 = c + (p0 - c) * (1. - .035 * uPump);
   float t = uFlowT;
-  // la tinta sube despacio y se retuerce (doble deformación del dominio)
-  vec2 q = vec2(fbm(p * 1.5 + vec2(0., -t * .35)), fbm(p * 1.5 + vec2(5.2, 1.3) + vec2(t * .2, -t * .25)));
-  vec2 r = vec2(fbm(p * 2.1 + 3.2 * q + vec2(1.7, 9.2) + t * .1), fbm(p * 2.1 + 3.2 * q + vec2(8.3, 2.8) - t * .08));
-  float f = fbm(p * 1.7 + 3.4 * r);
 
-  float body = smoothstep(.46, .66, f);                              // donde la tinta es densa
-  float rim = 1. - smoothstep(0., .022, abs(f - .56));                // borde fino de la mancha (tinta que seca)
-  float fil = pow(clamp(1. - abs(fbm(p * 5.5 + r * 3.5) * 2. - 1.), 0., 1.), 7.);   // filamentos sueltos
+  // --- orden: el espacio se retuerce en remolino alrededor del centro (como el fondo antiguo) ---
+  vec2 d0 = p0 - c;
+  float r = length(d0);
+  float ang = atan(d0.y, d0.x) + uSpin + uSwirl * (1.35 * r + 1.7 * exp(-2.4 * r));
+  vec2 pw = c + r * vec2(cos(ang), sin(ang));
+  vec2 p = mix(p0, pw, uOrder);
+
+  // --- tinta: doble deformación del dominio ---
+  vec2 q = vec2(fbm(p * 1.5 + vec2(0., -t * .35)), fbm(p * 1.5 + vec2(5.2, 1.3) + vec2(t * .2, -t * .25)));
+  vec2 rr = vec2(fbm(p * 2.1 + 3.2 * q + vec2(1.7, 9.2) + t * .1), fbm(p * 2.1 + 3.2 * q + vec2(8.3, 2.8) - t * .08));
+  float f = fbm(p * 1.7 + 3.4 * rr);
+
+  // --- formas irregulares de pintura (solo cuando la tinta se organiza) ---
+  if (uOrder > .01) {
+    vec2 uv = (pw - c) * 15.;
+    vec2 uv2 = vec2(uv.x + uv.y);
+    float tt = t * 2.;
+    for (int i = 0; i < 5; i++) {
+      uv2 += sin(max(uv.x, uv.y)) + uv;
+      uv += .5 * vec2(cos(5.1123314 + .353 * uv2.y + tt * .131121), sin(uv2.x - .113 * tt));
+      uv -= cos(uv.x + uv.y) - sin(uv.x * .711 - uv.y);
+    }
+    float paint = clamp(length(uv) * .035, 0., 1.4);
+    float pf = smoothstep(-.15, 1.15, paint * .9 + (f - .5) * .85);
+    f = mix(f, .2 + pf * .7, uOrder * .75);
+  }
+
+  float body = smoothstep(.46, .66, f);
+  float rim = 1. - smoothstep(0., .022 + .01 * uOrder, abs(f - .56));
+  float fil = pow(clamp(1. - abs(fbm(p * 5.5 + rr * 3.5) * 2. - 1.), 0., 1.), 7.);
 
   vec3 col = mix(uC0, uC1, smoothstep(.15, .6, f));
   col = mix(col, uC2, body * .9);
-  col = mix(col, uC0, smoothstep(.72, .9, f) * .55);                 // el corazón de la mancha, más oscuro (tinta concentrada)
+  col = mix(col, uC0, smoothstep(.72, .9, f) * .55);
   col += uC2 * fil * .35 * (1. - body);
-  col += uGold * rim * .28;
+  col += uGold * rim * (.28 + .25 * uHit);
 
-  // motas de pigmento muy tenues
-  if (uStars > .004) {
-    float h = hash12(floor(screen / 3.));
-    col += uGold * step(.997, h) * .25 * uStars;
+  // luz central que late con el bombo y los golpes; onda de luz (uPulse)
+  float cl = exp(-r * r * 5.);
+  col += mix(uC2, uGold, .5) * cl * (.10 * uPump + .25 * uHit);
+  if (uPulse > .001) {
+    float ring = exp(-pow((r - uPulseR * .9) / .06, 2.));
+    col += mix(uC2, uGold, .6) * ring * uPulse * .5;
   }
   // grano de papel y viñeta
-  vec2 c = screen / uRes - .5;
-  col *= 1. - dot(c, c) * 1.15;
+  vec2 v = screen / uRes - .5;
+  col *= 1. - dot(v, v) * 1.15;
   col += (hash12(screen + fract(uTime) * 61.) - .5) * .03;
   return vec4(clamp(col, 0., 1.), 1.) * tint;
 }

@@ -15,7 +15,7 @@ local M = {}
 M.DIR = "art/ui/milo/"
 M.SOLO = "art/ui/logo_vesperial_solo.png"
 -- dónde se sienta (fracción del logo: x = centro de Milo, y = donde apoya el culete) y su alto (fracción del alto del logo)
-M.SEAT = {x = .715, y = .52, h = .66}
+M.SEAT = {x = .69, y = .62, h = .62}
 
 local imgs = {}
 local function img(name)
@@ -56,6 +56,15 @@ function M.draw(app, ml, k)
     lastT = t
     local base = img("neutra")
     if not base then return end
+    -- mientras charla contigo, Milo ha salido del logo (ui/milochat.lua): su sitio en la R se queda vacío
+    if app.modal and app.modal.milochat then
+        local lw0, lh0 = ml.w * ml.s, ml.h * ml.s
+        local iw0, ih0 = base:getDimensions()
+        local h0 = lh0 * M.SEAT.h
+        local px0, py0 = ml.cx - lw0 / 2 + lw0 * M.SEAT.x, ml.cy - lh0 / 2 + lh0 * M.SEAT.y
+        M.rect = {px0 - iw0 * h0 / ih0 / 2, py0 - h0, iw0 * h0 / ih0, h0}
+        return
+    end
     local lw, lh = ml.w * ml.s, ml.h * ml.s
     local lx, ly = ml.cx - lw / 2, ml.cy - lh / 2
     local iw, ih = base:getDimensions()
@@ -104,7 +113,7 @@ function M.draw(app, ml, k)
         end
     end
     M.rect = {x0, y0, w, hgt}
-    M.mouthX, M.mouthY = px + w * .04, y0 + hgt * .30
+    M.mouthX, M.mouthY = px + w * .02, y0 + hgt * .24
     return x0, y0, w, hgt
 end
 

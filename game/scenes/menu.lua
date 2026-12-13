@@ -277,6 +277,43 @@ function S.draw(app)
             T.spaced("Online", rect.x, ly0 + h * s - 4 + (1 - ok) * 10, "display", 26, T.gold, rect.w, "center", .5, IS and ok or lk)
         end
         g.pop()
+        -- brillitos sobre el logo al ritmo de la música: con cada bombo, unos destellos en las letras; en los golpes, más
+        do
+            local okB, Bk = pcall(require, "ui.backdrop")
+            local motion2 = app.data.options.motion ~= false
+            if okB and Bk.beat and motion2 then
+                local pump, kicks, hitK = Bk.beat()
+                S.logoSpark = S.logoSpark or {}
+                local L = S.logoSpark
+                if S.lastKicks ~= kicks then
+                    local n = (hitK > .6) and 7 or 2
+                    for _ = 1, n do
+                        L[#L + 1] = {x = lx + lpx + w * s * (.06 + love.math.random() * .88), y = ly0 + lpy + h * s * (.35 + love.math.random() * .45),
+                            t0 = app.t, life = .45 + love.math.random() * .35, sz = 18 + love.math.random() * 26, rot = love.math.random() * 6.28}
+                    end
+                    S.lastKicks = kicks
+                end
+                local X = require("ui.fx")
+                local star = X.sprImg and (X.sprImg("star_06") or X.sprImg("star_04"))
+                if star then
+                    local mode = g.getBlendMode()
+                    g.setBlendMode("add")
+                    local iw = star:getWidth()
+                    for i = #L, 1, -1 do
+                        local sp = L[i]
+                        local k = (app.t - sp.t0) / sp.life
+                        if k >= 1 or k < 0 then table.remove(L, i)
+                        else
+                            local a = math.sin(k * math.pi)
+                            local sz = sp.sz * (.4 + .8 * math.sin(math.min(1, k * 1.6) * math.pi / 2))
+                            g.setColor(1, .9, .6, a)
+                            g.draw(star, sp.x, sp.y, sp.rot + k * 1.5, sz / iw, sz / iw, iw / 2, iw / 2)
+                        end
+                    end
+                    g.setBlendMode(mode)
+                end
+            end
+        end
         -- Milo separado del logo (ui/milomenu.lua): se pinta aparte, sentado en la R, con sus caras (sonrojado con el ratón)
         local MM = require("ui.milomenu")
         local miloApart = newLogo and app.mode ~= "online" and MM.available()
@@ -458,7 +495,8 @@ S.CREDITS = {
     {"Diseño, dirección y arte", {"luckicla"}},
     {"Diseño de Milo", {"luckicla (boceto original)"}},
     {"Ilustraciones de las cartas especiales", {"Joana Margareta"}},
-    {"Música", {"Sketchbook · Unknown Lands · Workshop", "Forbidden Luxuries · Reverence", "Inflate Us (remix) · Bossa: springyspringo", "Hoguera: timkahn (Freesound)"}},
+    {"Música", {"Menú: Rhythm Factory (mix 4)", "Batalla: Inflate Us (remix) · Tienda: Bossa, de springyspringo", "Hoguera: timkahn (Freesound)",
+        "Sketchbook · Unknown Lands · Workshop · Forbidden Luxuries · Reverence"}},
     {"Efectos de sonido", {"Dragon Studio · Universfield (Pixabay)", "kwahmah_02 · 5ro4 (Freesound)"}},
     {"Partículas y patrones", {"Kenney (kenney.nl)"}},
     {"Tipografías (SIL Open Font License)", {"Pixelify Sans · Cardo · Fira Sans · Archivo Black"}},

@@ -131,6 +131,10 @@ function M.clouds(app, k)
                 local fx = math.sin(t * .17 + ph) * 14
                 local fy = math.sin(t * .23 + ph * 1.3) * 8
                 local br = 1 + .015 * math.sin(t * .31 + ph)
+                -- las nubes también bombean con la música (un poco más las de delante)
+                local okB, Bk = pcall(require, "ui.backdrop")
+                local pump = okB and Bk.beat and Bk.beat() or 0
+                br = br * (1 + (back and .012 or .022) * pump)
                 local dx, dy = depthPx(back and 0 or 3)
                 local x = side < 0 and (T.X0 - w * (back and .02 or .12) + fx) or (T.X1 - w + w * (back and .02 or .12) + fx)
                 x = x + side * (1 - e) * w * .75 + dx + (back and side * -40 or 0)

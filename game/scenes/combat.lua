@@ -227,7 +227,12 @@ local function jesterSays(side, text, face, lane, id, col)
     l = lane or l
     if not l then return end
     setFace(u and u.id or id or JESTER, side, face, 3.2)
-    X.float(view.fx, LANE_X[l], ROW_Y[side] - 96, text, col or {1, .55, .8}, 20, {font="display", life=2.2, rise=34})
+    -- bocadillo propio de cada uno, que se escribe letra a letra: Milo morado con filo dorado; Tsukiko granate con filo
+    -- amatista y su letra de naipe de lujo
+    local tsu = (u and u.id or id) == "s4_tsukiko"
+    local bub = tsu and {fill = {.13, .03, .08}, edge = {.69, .55, .93}, glow = {1, .4, .7}} or {fill = {.15, .06, .19}, edge = {.95, .78, .35}, glow = {1, .6, .85}}
+    X.float(view.fx, LANE_X[l], ROW_Y[side] - 70, text, tsu and {1, .88, .96} or {1, .92, .97}, tsu and 17 or 16,
+        {font = tsu and "serifR" or "body", life = 3.2, rise = 14, bubble = bub, cps = 38})
 end
 -- Tsukiko (yandere): sus frases al seducir, al recibir un golpe y al envenenar. Color morado; caras de art/blackcard/s4_tsukiko.
 -- Animación de «Turno del rival»: franja carmesí que se abre de golpe, título que entra desde la derecha con rebote, el nombre
@@ -532,7 +537,11 @@ local function onEvent(kind, d)
         view.vis[u.uid] = nil
         view.hitstop = app.t + .08
         -- el Jester de enfrente se ríe cuando cae una criatura del bando contrario
-        if d.side == "e" or d.side == "p" then jesterMood(d.side == "e" and "p" or "e", "risa", 2.2) end
+        if d.side == "e" or d.side == "p" then
+            jesterMood(d.side == "e" and "p" or "e", "risa", 2.2)
+            local bu = blackOnBoard(d.side == "e" and "p" or "e")
+            if bu and bu.id == JESTER and love.math.random() < .5 then app:play("milo_risita") end
+        end
         app:play("death")
         if d.side == "e" then app:play("ding", 1.3) end
     elseif kind == "bounce" then
@@ -609,7 +618,13 @@ local function onEvent(kind, d)
         end
         app:play("flip")
     elseif kind == "poker_play" then
-        for i = 1, math.min(5, d.res.order) do app:play("ding", .8 + i * .12) end
+        -- cada mano de póker tiene su sonido (sfx/mano_*.ogg); sin ellos, los «ding» de siempre
+        local HAND_SFX = {high="mano_carta_alta", pair="mano_pareja", twopair="mano_doble_pareja", three="mano_trio",
+            straight="mano_escalera", flush="mano_color", full="mano_full", four="mano_poker", sflush="mano_escalera_color", five="mano_escalera_real"}
+        local hk = d.res.key or (P.hands[d.res.order] and P.hands[d.res.order].key)
+        local A2 = package.loaded["audio"]
+        if hk and HAND_SFX[hk] and A2 and A2.files and A2.files[HAND_SFX[hk]] then app:play(HAND_SFX[hk])
+        else for i = 1, math.min(5, d.res.order) do app:play("ding", .8 + i * .12) end end
         local side = d.side == "p" and f.p or f.e
         local cards = {}
         for i, c in ipairs(side.poker.hand) do cards[i] = c end
@@ -695,7 +710,7 @@ local function onEvent(kind, d)
                 -- el cartel central y el indicador de la esquina los pinta SD.draw (ui/suddendeath.lua)
         local first = not SD.active(view.sd)
         SD.on(view.sd, app, d.n)
-        if first then X.shake(fx, 6); X.flashScreen(fx, T.red, .2); app:play("error", .7) end
+        if first then X.shake(fx, 6); X.flashScreen(fx, T.red, .2); app:play("muerte_subita") end
     elseif kind == "seduce" or kind == "disdain" or kind == "jester_hit" or kind == "enamored_end" then
         -- Jester (BlackCard): frase corta y cara según lo que pasa (d.side = bando del Jester si la lógica lo manda)
         local side = jesterSide(d)
@@ -710,19 +725,22 @@ local function onEvent(kind, d)
                     view.jsay["t" .. kind] = now
                     if kind == "seduce" then
                         jesterSays(side, tsuLine("seduce"), love.math.random() < .5 and "yandere" or "enamorada", d.lane, TSUKIKO, TSU_COL)
+                        app:play("tsukiko_risa_dulce")
                         if d.lane then X.burst(fx, LANE_X[d.lane], ROW_Y[side], TSU_COL, 16, 150, .8, 5) end
                     else
                         jesterSays(side, tsuLine("hit"), "enfado", d.lane, TSUKIKO, TSU_COL)
+                        app:play("tsukiko_susurro")
                     end
                 end
             elseif now - (view.jsay[kind] or -9) > 1.5 then
                 view.jsay[kind] = now
                 if kind == "seduce" then
                     jesterSays(side, "Ven aquí, guapo... uy, tú no, que el mío es mi jugador.", love.math.random() < .5 and "enamorada" or "beso", d.lane, d.by)
+                    app:play("milo_seducir")
                     local _, l = blackOnBoard(side)
                     if l then X.burst(fx, LANE_X[l], ROW_Y[side], {1, .5, .75}, 14, 140, .8, 5) end
                 elseif kind == "disdain" then jesterSays(side, "Uy, no, cielo. Esto para ti.", "asco")
-                else jesterSays(side, "¡Oye! Solo me toca mi jugador.", "enfado") end
+                else jesterSays(side, "¡Oye! Solo me toca mi jugador.", "enfado"); app:play("milo_quejido") end
             end
         end
     elseif kind == "poisoned" then
@@ -732,7 +750,7 @@ local function onEvent(kind, d)
         X.burst(fx, LANE_X[d.lane], ROW_Y[d.side], POI, 22, 160, .8, 4)
         X.anim(fx, "nube_veneno", LANE_X[d.lane], ROW_Y[d.side], {size = 170, size1 = 230, life = .8, a = .85})
         X.smoke(fx, LANE_X[d.lane], ROW_Y[d.side], 4, {.45, .95, .35}, 70)
-        app:play("burn", .8)
+        app:play("tsukiko_veneno")
         local ts = d.side == "p" and "e" or "p"
         if d.by == TSUKIKO then
             local _, l = blackOnBoard(ts, TSUKIKO)
@@ -749,6 +767,7 @@ local function onEvent(kind, d)
         -- aviso de una reliquia (d.id, d.msg, d.sub; con d.banner un banner, si no un texto flotante)
         local r = K.relicById[d.id]
         local col = r and K.relicRar(r).color or T.gold
+        app:play("reliquia_activar")
         local hp = d.hero and HERO[d.side or "p"]
         if d.banner then
             X.banner(fx, d.msg, d.sub or (r and r.name) or "", col, 1.2)

@@ -52,6 +52,9 @@ function S.draw(app)
     local title = rw.kind == "treasure" and "Un cofre olvidado" or rw.kind == "boss" and "El guardián ha caído" or "Victoria"
     T.shadowText(title, 0, 76 - (1 - k) * 20, "display", 44, T.gold, T.W, "center", k)
     local fichas = math.floor(rw.fichas * math.max(0, math.min(1, (app.t - S.t0) / .8)))
+    -- monedas mientras sube la cuenta de fichas (sfx/coin.ogg)
+    if fichas ~= S.lastF and fichas > 0 and app.t - (S.coinT or -9) > .09 then S.coinT = app.t; app:play("coin", .9 + fichas / math.max(1, rw.fichas) * .3) end
+    S.lastF = fichas
     T.icon("chip", T.W/2 - 64, 148, 12, T.gold)
     T.text("+" .. fichas .. " fichas", T.W/2 - 46, 136, "bold", 22, T.gold)
     local y = 190

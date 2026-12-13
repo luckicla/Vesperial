@@ -390,7 +390,15 @@ local TI = {fall0 = .15, hit = .6, irisA = .65, irisB = 1.75, charge = .9, moteA
 function Z.startIntro(app)
     if not motionOn(app) then return end
     app.introDone = true
-    Z.intro = {fresh = true, t = 0, speed = 1, skipped = false, ev = {}, order = {}, landed = {}, nBtn = 0, Rmax = irisMax()}
+    -- con la introducción de la música del menú (music/menu_intro.ogg), la carga del sello dura lo mismo que ella y el sello
+    -- revienta justo en la explosión de la canción; sin ella, los 2 segundos de siempre
+    local A = package.loaded["audio"]
+    local dur = A and A.introLoad and A.introLoad() and A.introDur or nil
+    local BRK = (dur and dur > 3) and dur or 2.0
+    TI.brk, TI.irisB, TI.logo, TI.btn = BRK, BRK - .25, BRK + .15, BRK + .4
+    Z.musicLive = false
+    Z.intro = {fresh = true, t = 0, speed = 1, skipped = false, ev = {}, order = {}, landed = {}, nBtn = 0, Rmax = irisMax(),
+        music = BRK > 2.5}
     Z.dark = 1
     local it = Z.intro
     local function ev(t, f) it.ev[#it.ev + 1] = {t = t, f = f} end
@@ -399,8 +407,26 @@ function Z.startIntro(app)
     ev(TI.irisA, function() playSfx(app, "slide") end)
     ev(TI.charge, function() playSfx(app, "reveal_charge") end)
     Z.intro.motes = newMotes(TI.moteA, TI.brk - .06, 34)
-    ev(1.35, function() playSfx(app, "reveal_charge", 1.25) end)
+    ev(TI.brk - .65, function() playSfx(app, "reveal_charge", 1.25) end)
+    if it.music then
+        -- carga larga: el sello se va agrietando a tirones cada vez más fuertes hasta reventar con la música
+        local n = math.floor((BRK - 1.6) / .9)
+        for i = 1, n do
+            local tt = 1.4 + (i - 1) * ((BRK - 1.9) / math.max(1, n - 1))
+            local k = i / n
+            ev(tt, function()
+                hit(app, 2 + 9 * k, .04 + .12 * k)
+                dust(app, CX, CY, math.floor(6 + 20 * k), 160 + 260 * k, .6, 4 + 2 * k)
+                if FX.ring then FX.ring(fxOf(app), CX, CY, 90 + 90 * k, GOLD2, .35) end
+                playSfx(app, "tap", .7 + .5 * k)
+            end)
+        end
+    end
     ev(TI.brk, function()
+        if it.music and A then
+            -- la explosión: se corta la introducción y entra la canción del menú a tope, desde su «boom»
+            A.introStop(); A.hardStart("menu"); Z.musicLive = true
+        end
         playSfx(app, "rip"); playSfx(app, "reveal_boom"); hit(app, 22, .6)
         FX.shockwave(app, CX, CY, 1.5)   -- la misma onda expansiva que la victoria
         explode(app, 1)
@@ -441,15 +467,26 @@ end
 
 local function updateIntro(app, dt)
     local it = Z.intro
-    if it.fresh then it.fresh = false; return end   -- el primer frame (con el hipo de la primera carga) no cuenta
-    it.t = it.t + dt * it.speed
+    if it.fresh then
+        it.fresh = false   -- el primer frame (con el hipo de la primera carga) no cuenta
+        if it.music then
+            local A = package.loaded["audio"]
+            local o = app.data.options
+            if not (A and A.introStart(o.music * (o.master or 100) / 100)) then it.music = false end
+        end
+        return
+    end
+    local A = package.loaded["audio"]
+    local ap = it.music and not it.skipped and it.t < TI.brk and A and A.introPos and A.introPos()
+    if ap then it.t = math.max(it.t, ap)   -- hasta el estallido manda el reloj del audio: revienta justo en el «boom»
+    else it.t = it.t + dt * it.speed end
     updateMotes(app, it.motes, it.t, it.skipped and it.t >= TI.brk - .05)
     for _, e in ipairs(it.ev) do
         if not e.done and it.t >= e.t then e.done = true; e.f() end
     end
     -- el fondo empieza a verse en las últimas grietas (no al principio) y se descubre del todo con la onda del estallido
     Z.dark = 1
-    Z.rev = revRadius(it.t, 1.0, TI.brk, TI.brk + 1.0, it.Rmax)
+    Z.rev = revRadius(it.t, TI.brk - 1.0, TI.brk, TI.brk + 1.0, it.Rmax)
     Z.revFade = 1 - prog(it.t, TI.brk + .55, TI.brk + 1.0)
     -- aterrizaje de cada botón: polvo y un golpecito
     for id, i in pairs(it.order) do
@@ -462,7 +499,7 @@ local function updateIntro(app, dt)
         end
     end
     local last = TI.btn + max(it.nBtn, 1) * TI.gap + TI.dur + .15
-    if (it.t >= last and it.t >= TI.logo + .8 and it.nBtn > 0) or it.t > 9 then
+    if (it.t >= last and it.t >= TI.logo + .8 and it.nBtn > 0) or it.t > TI.brk + 7 then
         Z.intro = nil; Z.dark = nil; Z.rev = nil
     end
 end
@@ -670,7 +707,7 @@ function Z.drawOverlay(app)
             local stage = it.motes and it.motes.stage or 0
             local fr = moteFrac(it.motes)
             local jit = prog(t, TI.moteA + .3, TI.brk) * 5
-            local fl = fr * .4 + fr * .18 * sin(t * (10 + fr * 24)) + prog(t, 1.75, TI.brk) * .4
+            local fl = fr * .4 + fr * .18 * sin(t * (10 + fr * 24)) + prog(t, TI.irisB or 1.75, TI.brk) * .4
             sc = sc * (1 + .03 * fr * sin(t * (9 + fr * 22)))
             drawSeal(stage, CX + (rand() - .5) * jit, y + (rand() - .5) * jit, sc, rot, fl, clamp(k * 5))
         end
@@ -961,6 +998,14 @@ function Z.button(app, id, label, x, y, w, h, fn, opts)
         bob = sin(app.t * 1.9 + ph * 1.3) * 1.2
     end
     local lift = pressed and 2 or 0
+    -- rebote con el bombo de la música (ui/backdrop.lua, B.beat): un saltito y un pelín más grande; fuera de batalla
+    if not inBattle(app) then
+        local okB, Bk = pcall(require, "ui.backdrop")
+        if okB and Bk.beat then
+            local pump = Bk.beat()
+            if pump > .01 then pk = pk * (1 + .035 * pump); bob = bob - 4 * pump end
+        end
+    end
     local cx, cy = x + w / 2, y + h / 2
     local oldA = T.gAlpha
     g.push()

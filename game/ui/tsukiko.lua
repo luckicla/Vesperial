@@ -186,7 +186,7 @@ function M.start(app)
         mem(app).intro = true
         pcall(function() app:save() end)
         st.gift = app.t
-        app:play("rare", .9); app:play("chord", .85)
+        app:play("rare", .9); app:play("chord", .85); app:play("tsukiko_risa_dulce")
     end
     local function advance()
         local L = st.reply or M.LINES[st.i]
@@ -280,6 +280,10 @@ function M.start(app)
         local bh = 2 * pad + 28 + nl * lh
         local bx = math.max(T.X0 + 20, px - 300 - bw) - (1 - k) * 60
         local by = T.Y1 - bh - 40
+        -- cada frase nueva: la caja da un saltito (y entra desde abajo la primera vez)
+        local popK = smooth((now - st.tt) / .22)
+        local bsc = 1 + .035 * math.sin(popK * math.pi)
+        g.push(); g.translate(bx + bw / 2, by + bh / 2); g.scale(bsc, bsc); g.translate(-bx - bw / 2, -by - bh / 2)
         box(app, bx, by, bw, bh, k)
         -- piquito hacia ella
         T.color(BOX, .96 * k)
@@ -298,6 +302,7 @@ function M.start(app)
             st.lastN = n
         end
         T.text(shown, bx + pad, by + pad + 22, "serifR", 19, INK, bw - 2 * pad, "left", k)
+        g.pop()
         local choosing = L.o and not st.reply and not typing and kin >= 1
         if choosing then
             -- respuestas: botones encima del cuadro, entrando uno detrás de otro
@@ -319,6 +324,7 @@ function M.start(app)
     end
     app.modal = m
     app:play("whoosh", .7)
+    app:play("tsukiko_susurro")
     return true
 end
 

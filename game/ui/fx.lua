@@ -159,7 +159,7 @@ end
 function X.float(fx, x, y, text, color, size, opts)
     opts = opts or {}
     fx.floats[#fx.floats+1] = {x=x, y=y, text=text, c=color, size=size or 30, t=0, life=opts.life or 1.1,
-        rise=opts.rise or 60, font=opts.font or "bold"}
+        rise=opts.rise or 60, font=opts.font or "bold", bubble=opts.bubble, cps=opts.cps}
 end
 
 function X.ring(fx, x, y, r, color, life)
@@ -362,6 +362,7 @@ function X.draw(fx)
     g.setLineWidth(1)
     g.setBlendMode(mode)
     for _, f in ipairs(fx.floats) do
+        if f.bubble then X.drawBubble(f) else
         local k = f.t / f.life
         local pop = k < .15 and (k / .15) * 1.25 or (k < .25 and 1.25 - (k - .15) / .1 * .25 or 1)
         local a = k > .7 and (1 - k) / .3 or 1
@@ -371,7 +372,45 @@ function X.draw(fx)
         local w = font:getWidth(f.text)
         T.text(f.text, f.x - w/2 + 2, y - size/2 + 3, f.font, size, {0,0,0}, nil, nil, a * .7)
         T.text(f.text, f.x - w/2, y - size/2, f.font, size, f.c, nil, nil, a)
+        end
     end
+end
+
+-- Bocadillo de un personaje en combate (X.float con opts.bubble = {fill, edge, glow}): aparece con un saltito, el texto se
+-- escribe letra a letra (opts.cps) y se desvanece al final. El tamaño sale del texto entero (no cambia mientras escribe).
+function X.drawBubble(f)
+    local b = f.bubble
+    local k = f.t / f.life
+    local a = (k > .82) and (1 - k) / .18 or 1
+    local pop = math.min(1, f.t / .18)
+    local sc = .6 + .4 * pop + .08 * math.sin(pop * math.pi)
+    local font = T.font(f.font, f.size)
+    local maxW = 300
+    local nl, lh = T.lines(f.text, f.font, f.size, maxW)
+    local w = math.min(maxW, font:getWidth(f.text)) + 28
+    local h = nl * lh + 18
+    local x, y = f.x - w / 2, f.y - h - f.rise * math.min(1, f.t * 2)
+    x = math.max(T.X0 + 6, math.min(T.X1 - w - 6, x))
+    local shown = f.text
+    if f.cps and utf8 then
+        local n = math.floor(f.t * f.cps)
+        local len = utf8.len(f.text) or #f.text
+        if n < len then shown = f.text:sub(1, (utf8.offset(f.text, n + 1) or (#f.text + 1)) - 1) end
+    end
+    g.push()
+    g.translate(f.x, y + h); g.scale(sc, sc); g.translate(-f.x, -(y + h))
+    T.rrect(x + 3, y + 5, w, h, 10, {0, 0, 0}, .35 * a)
+    T.rrect(x, y, w, h, 10, b.fill, .96 * a)
+    T.color(b.fill, .96 * a)
+    g.polygon("fill", f.x - 9, y + h - 1, f.x + 9, y + h - 1, f.x, y + h + 12)
+    g.setLineWidth(2); T.rrect(x, y, w, h, 10, b.edge, a, "line")
+    T.color(b.edge, a); g.line(f.x - 9, y + h, f.x, y + h + 12, f.x + 9, y + h); g.setLineWidth(1)
+    if b.glow then
+        local mode = g.getBlendMode(); g.setBlendMode("add")
+        T.rrect(x + 3, y + 3, w - 6, 6, 3, b.glow, .18 * a); g.setBlendMode(mode)
+    end
+    T.text(shown, x + 14, y + 9, f.font, f.size, f.c, w - 28, "left", a)
+    g.pop()
 end
 
 function X.drawBanners(fx)

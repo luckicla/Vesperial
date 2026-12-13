@@ -65,7 +65,7 @@ function Music.pick(app, sn, OUT, FIGHT)
         local A = package.loaded["audio"]
         return (A and A.tracks and A.tracks.tienda) and "tienda" or "bazar", false
     end
-    if CALM[sn] then return "menu2", false end
+    if CALM[sn] then return "menu", .55 end   -- la canción del menú, un poco apagada (como los submenús del juego)
     return nil
 end
 

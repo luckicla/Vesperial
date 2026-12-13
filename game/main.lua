@@ -439,8 +439,14 @@ function love.update(dt)
     -- canción de batalla (music/batalla.ogg): la misma en tres intensidades, sin cortes al pasar de una pantalla a otra:
     -- preparar la expedición muy apagada, el mapa y el botín algo apagada y los combates normales a tope
     local BAT = A.tracks and A.tracks.batalla and "batalla" or nil
-    if sn == "menu" or sn == "help" then music = "menu"
-    elseif sn == "album" or sn == "options" or sn == "stats" then music = "menu2"
+    -- menú y todos sus submenús: la misma canción, sin cortes; a tope en el menú y un poco apagada en los submenús.
+    -- Los ajustes abiertos desde una expedición siguen con la de batalla, apagada.
+    local MENU_MUF = {options = .5, album = .55, stats = .55, help = .55, mods = .55}
+    local OS = package.loaded["scenes.options"]
+    local optsInRun = sn == "options" and OS and OS.back and OS.back ~= "menu" and run ~= nil
+    if sn == "menu" then music = "menu"
+    elseif optsInRun and BAT then music, muffle = BAT, .3
+    elseif MENU_MUF[sn] then music, muffle = "menu", MENU_MUF[sn]
     elseif sn == "bazaar" then music = (A.tracks and A.tracks.tienda) and "tienda" or "bazar"   -- tienda (y abrir sobres, amortiguada)
     -- durante toda la expedición suena SIEMPRE la canción de batalla (no cambia de pista): solo cambia lo apagada que se oye
     -- según dónde estés. Las únicas con canción propia son la hoguera y la tienda del mercader.
@@ -521,7 +527,8 @@ function love.update(dt)
         if okB and BZ and BZ.open and (sn == "bazaar" or app.scene == BZ) then muffle = .4 end
     end
     -- la música del menú empieza DESPUÉS de la intro (o al saltarla): antes solo suenan los efectos del sello
-    if not (Seal.intro or app.loading or (app.introPending and sn == "menu")) then
+    -- (con la intro de la música del menú, la música vuelve a mandar desde el estallido del sello: Seal.musicLive)
+    if not ((Seal.intro and not Seal.musicLive) or app.loading or (app.introPending and sn == "menu")) then
         A.update(music, app.data.options.music * (app.data.options.master or 100) / 100, dt, muffle)
     end
     Seal.update(app, dt)

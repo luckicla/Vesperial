@@ -440,8 +440,44 @@ function A.update(chosen, volume, dt, muffle)
     end
 end
 
+-- Introducción de la música del menú (music/menu_intro.ogg): suena UNA vez con la animación de inicio (ui/sello.lua) y
+-- acaba justo donde empieza music/menu.ogg (la explosión de la canción). La animación sigue el reloj de este audio.
+function A.introLoad()
+    if A.introSrc == nil then
+        A.introSrc = false
+        if love.filesystem.getInfo("music/menu_intro.ogg") then
+            local ok, src = pcall(love.audio.newSource, "music/menu_intro.ogg", "stream")
+            if ok and src then A.introSrc = src; A.introDur = src:getDuration() end
+        end
+    end
+    return A.introSrc or nil
+end
+function A.introStart(volume)
+    local s = A.introLoad()
+    if not s then return false end
+    pcall(s.stop, s); s:setVolume((volume or 70) / 100); pcall(s.seek, s, 0); s:play()
+    return true
+end
+function A.introPos()
+    local s = A.introSrc
+    if not s or not s:isPlaying() then return nil end
+    local ok, p = pcall(s.tell, s)
+    return ok and p or nil
+end
+function A.introStop() if A.introSrc then pcall(A.introSrc.stop, A.introSrc) end end
+-- Arranca una pista YA, a tope y desde el principio (sin fundido ni filtro): el «boom» del menú al acabar la intro.
+function A.hardStart(name)
+    local tr = A.tracks and A.tracks[name]
+    if not tr then return end
+    for n, s in pairs(A.tracks) do if n ~= name and s:isPlaying() then pcall(s.stop, s); mus.k[n] = 0 end end
+    pcall(tr.seek, tr, 0); tr:play()
+    mus.cur, mus.started, mus.fast = name, true, false
+    mus.k[name], mus.lp[name] = 1, 1
+end
+
 -- Para que el fondo vaya con la música (ui/backdrop.lua): segundo por el que va una pista y cuánto se oye ahora mismo
 -- (0..1: fundido de volumen por lo abierto que esté el filtro; apagada en la pantalla de inicio de la expedición = poco).
+function A.current() return mus.cur end
 function A.position(name)
     local tr = A.tracks and A.tracks[name]
     if not tr or not tr:isPlaying() then return nil end
@@ -450,12 +486,13 @@ function A.position(name)
 end
 function A.presence(name)
     if name == "batalla" then   -- la triste cuenta a medias (el fondo se mueve menos cuando la música está triste)
-        local function one(n) local k = mus.k[n] or 0; return k <= 0 and 0 or math.sin(k * math.pi / 2) * (mus.lp[n] or 1) end
+        local function one(n) local k = mus.k[n] or 0; return k <= 0 and 0 or math.sin(k * math.pi / 2) * (.55 + .45 * (mus.lp[n] or 1)) end
         return math.max(one("batalla"), one("batalla_triste") * .5)
     end
     local k = mus.k[name] or 0
     if k <= 0 then return 0 end
-    return math.sin(k * math.pi / 2) * (mus.lp[name] or 1)
+    -- apagada (filtro cerrado) se nota menos, pero nunca desaparece del todo: el fondo sigue bailando en el mapa
+    return math.sin(k * math.pi / 2) * (.55 + .45 * (mus.lp[name] or 1))
 end
 
 -- Al volver de segundo plano (sobre todo en Android) el sistema puede dejar las
@@ -483,7 +520,7 @@ function A.load(tick)
         loadRecorded(name)
         step()
     end
-    for _, extra in ipairs({"burn", "shuffle", "coin", "swoosh", "campana"}) do loadRecorded(extra); step() end
+    for _, extra in ipairs({"burn", "shuffle", "swoosh", "campana", "coin", "milo_seducir", "milo_risita", "milo_quejido", "tsukiko_risa_dulce", "tsukiko_susurro", "tsukiko_veneno", "reliquia_activar", "muerte_subita", "mejorar_carta", "mano_carta_alta", "mano_pareja", "mano_doble_pareja", "mano_trio", "mano_escalera", "mano_color", "mano_full", "mano_poker", "mano_escalera_color", "mano_escalera_real"}) do loadRecorded(extra); step() end
     A.tracks = {}
     for _, key in ipairs(A.TRACKS) do
         local path = "music/" .. key .. ".ogg"

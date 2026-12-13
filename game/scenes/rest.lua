@@ -588,6 +588,7 @@ local function act(app, id)
                 local card = run.cards[i]
                 local name = C.byId[card.id].name
                 card.up = true
+                app:play("mejorar_carta")
                 finish(app, id, name .. " ahora es " .. name .. "+.", {cards={{id=card.id, up=true}}})
             end})
     elseif id == "meditar" then

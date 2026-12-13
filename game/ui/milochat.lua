@@ -169,6 +169,59 @@ local MENU_LINES = {"¿De qué más hablamos, guapo? :3", "Cuéntame, cuéntame 
     "No te vayas todavía, ¿eh? :P", "Sigue, sigue, que me tienes enganchado :3"}
 M.D, M.TOPICS = D, TOPICS
 
+local function smooth(k) k = math.max(0, math.min(1, k)); return k * k * (3 - 2 * k) end
+-- Retrato de Milo para la charla: las figuras de su carta (art/blackcard/s4_jester/figura_<cara>.png, de pecho para arriba).
+local figs = {}
+local function figura(face)
+    local p = "art/blackcard/s4_jester/figura_" .. face .. ".png"
+    local im = figs[p]
+    if im == nil then
+        im = false
+        if love.filesystem.getInfo(p) then
+            local ok, i = pcall(g.newImage, p, {mipmaps = true})
+            if ok and i then pcall(function() i:setFilter("linear", "linear") end); im = i end
+        end
+        figs[p] = im
+    end
+    return im or (face ~= "neutra" and figura("neutra")) or nil
+end
+-- Cara según lo que dice (sus caritas): :3 coqueta, ;3 :P pícara, :( triste, :v risa, :l enfado, c: :) feliz
+local function faceOf(text)
+    if not text then return "neutra" end
+    if text:find(":%(") then return "triste" end
+    if text:find(":l") then return "enfado" end
+    if text:find(":v") or text:find("JAJA") then return "risa" end
+    if text:find(";3") or text:find(":P") then return "picara" end
+    if text:find(":3") then return "coqueta" end
+    if text:find("c:") or text:find(":%)") then return "feliz" end
+    return "neutra"
+end
+-- Caja de diálogo de Milo: morado de bufón, doble filo dorado, franja de rombos arlequín arriba y cascabeles en las esquinas.
+local function drawMiloBox(app, x, y, w, h)
+    local t = app.t
+    T.rrect(x + 5, y + 7, w, h, 12, {0, 0, 0}, .4)
+    T.rrect(x, y, w, h, 12, {.13, .05, .17}, .97)
+    -- rombos arlequín (morado y dorado) en la franja de arriba
+    local dsz = 14
+    local n = math.floor((w - 40) / dsz)
+    for i = 0, n - 1 do
+        local cx = x + 20 + i * dsz + dsz / 2
+        local c = (i % 2 == 0) and {.55, .22, .62} or {.86, .66, .25}
+        T.color(c, .55)
+        g.polygon("fill", cx, y + 4, cx + dsz / 2, y + 11, cx, y + 18, cx - dsz / 2, y + 11)
+    end
+    g.setLineWidth(3); T.rrect(x, y, w, h, 12, T.gold, .95, "line")
+    g.setLineWidth(1); T.rrect(x + 6, y + 6, w - 12, h - 12, 8, {1, .62, .85}, .5, "line")
+    -- cascabeles dorados en las esquinas (se mecen)
+    for _, c in ipairs({{x + 6, y + 6}, {x + w - 6, y + 6}, {x + 6, y + h - 6}, {x + w - 6, y + h - 6}}) do
+        local sw = math.sin(t * 3 + c[1] * .01) * 2
+        T.color({.35, .25, .05}, 1); g.circle("fill", c[1] + sw, c[2] + 1, 7)
+        T.color(T.gold, 1); g.circle("fill", c[1] + sw, c[2], 6)
+        T.color({1, .95, .7}, .9); g.circle("fill", c[1] + sw - 2, c[2] - 2, 2)
+        T.color({.25, .15, .02}, 1); g.rectangle("fill", c[1] + sw - 3, c[2] + 1, 6, 1.5)
+    end
+end
+
 local function mem(app)
     local d = app.data
     d.milo = d.milo or {}
@@ -193,7 +246,7 @@ end
 function M.open(app, rect)
     if app.modal or app.guide then return false end
     local mm = mem(app)
-    local st = {tt = app.t, rect = rect}
+    local st = {tt = app.t, rect = rect, t0 = app.t}
     local text, opts
     local function set(id)
         if id == "_menu" then
@@ -220,7 +273,8 @@ function M.open(app, rect)
     mm.hablado = true
     local m = {milochat = true}
     local function close()
-        if app.modal == m then app.modal = nil end
+        -- no se va de golpe: vuelve volando al logo (st.leave) y entonces se cierra
+        if not st.leave then st.leave = app.t; app:play("swoosh", 1.1) end
         pcall(function() app:save() end)
     end
     m.close = close
@@ -246,15 +300,63 @@ function M.open(app, rect)
             end
             return
         end
-        -- bocadillo a la derecha de Milo (o a la izquierda si no cabe)
-        -- a la derecha del logo, sobre las nubes (sin tapar el logo ni los botones del menú)
-        local logoR = ml and (ml.cx + ml.w * ml.s / 2) or (hx + hw)
-        local bx = math.max(hx + hw + 14, logoR + 10)
-        local bw = math.min(360, T.W - 12 - bx)
-        if bw < 260 then bw = 300; bx = T.W - 12 - bw end
-        local by = math.max(14, hy + 6)
-        -- escribe letra a letra con el mismo «tic» suave del tutorial (ui/guide.lua) cada dos letras
-        local n = math.floor((app.t - st.tt) * M.CPS)
+        -- ===== Milo sale del logo y se acerca =====
+        -- vuela desde su sitio en la R (abajo a la izquierda, en grande) con las expresiones de su carta según lo que dice
+        local now = app.t
+        local kin = smooth((now - st.t0) / .55)
+        local kout = st.leave and smooth((now - st.leave) / .4) or 0
+        if st.leave and kout >= 1 then if app.modal == m then app.modal = nil end; return end
+        local k = kin * (1 - kout)
+        VW.dim(app, .45 * k)
+        local face = faceOf(text)
+        local overP = st.pRect and T.inside(st.pRect[1], st.pRect[2], st.pRect[3], st.pRect[4], app.mx or -1, app.my or -1)
+        if overP then face = "sonrojada" end
+        local im = figura(face)
+        local tx, ty, th = T.X0 + 250, T.Y1 - 6, 400              -- destino: abajo a la izquierda (pie del retrato)
+        local sx, sy = hx + hw / 2, hy + hh                         -- origen: Milo en el logo
+        local e = 1 - (1 - k) ^ 3
+        local arc = math.sin(k * math.pi) * -60                     -- trayectoria en arco
+        local px, py = sx + (tx - sx) * e, sy + (ty - sy) * e + arc
+        local ph = th * (.25 + .75 * e)
+        local typing0 = (now - st.tt) * M.CPS < (utf8 and utf8.len(text) or #text)
+        local bounce = typing0 and math.abs(math.sin(now * 9)) * 4 or math.sin(now * 2) * 2
+        if im then
+            local iw, ih = im:getDimensions()
+            local sc = ph / ih
+            local wob = math.sin(now * 1.7) * .02 + (1 - k) * .4
+            g.push(); g.translate(px, py - bounce); g.rotate(wob)
+            T.color({0, 0, 0}, .35 * k); g.draw(im, 6, 8, 0, sc, sc, iw / 2, ih)
+            T.color({1, 1, 1}, k); g.draw(im, 0, 0, 0, sc, sc, iw / 2, ih)
+            g.pop()
+            st.pRect = {px - iw * sc / 2 * .6, py - ph, iw * sc * .6, ph}
+        end
+        if kin < .6 or st.leave then return end
+        -- ===== caja de diálogo de Milo (propia: bufón, rombos arlequín, cascabeles, placa con su nombre) =====
+        local pad = 24
+        local bw = 520
+        local nl, lh = T.lines(text, "body", 17, bw - 2 * pad)
+        local bh = 2 * pad + 26 + nl * lh
+        local nopt = (not typing0) and #opts or 0
+        local bx = math.min(T.X1 - bw - 16, tx + 170)
+        local by = math.max(T.Y0 + 16, T.Y1 - 24 - bh - (#opts * 38 + 10))
+        local pop = smooth((now - st.tt) / .22)                     -- cada frase nueva: la caja da un saltito
+        local scl = 1 + .04 * math.sin(pop * math.pi)
+        g.push(); g.translate(bx + bw / 2, by + bh / 2); g.scale(scl, scl); g.rotate(-.012); g.translate(-bx - bw / 2, -by - bh / 2)
+        drawMiloBox(app, bx, by, bw, bh)
+        -- piquito hacia Milo
+        local mx2, my2 = px + 60, py - ph * .7
+        T.color({.13, .05, .17}, .97)
+        g.polygon("fill", bx + 2, by + bh * .55 - 12, math.max(bx - 40, mx2), math.min(by + bh, my2), bx + 2, by + bh * .55 + 12)
+        g.setLineWidth(2.5); T.color(T.gold, .9)
+        g.line(bx + 1, by + bh * .55 - 12, math.max(bx - 40, mx2), math.min(by + bh, my2), bx + 1, by + bh * .55 + 12); g.setLineWidth(1)
+        -- placa con el nombre y corazones de amistad
+        T.rrect(bx + 18, by - 16, 112, 30, 8, {.36, .10, .40}, .98)
+        g.setLineWidth(2); T.rrect(bx + 18, by - 16, 112, 30, 8, T.gold, .95, "line"); g.setLineWidth(1)
+        T.text("Milo", bx + 18, by - 12, "display", 20, {1, .78, .92}, 112, "center")
+        local hearts = math.max(0, math.min(M.AMIGOS, mm.amistad))
+        T.text(have(app) and "amigos <3" or (hearts .. "/" .. M.AMIGOS .. " <3"), bx + bw - pad - 120, by + 10, "bold", 13, {1, .5, .75}, 120, "right")
+        -- texto letra a letra (con el «tic» del tutorial cada dos letras)
+        local n = math.floor((now - st.tt) * M.CPS)
         local shown = text
         local len = utf8 and utf8.len(text) or #text
         local typing = utf8 and n < len
@@ -266,51 +368,32 @@ function M.open(app, rect)
             if ch ~= " " and n % 2 == 0 then app:play("hover", .8 + (n * 37 % 9) / 18) end
             st.lastN = n
         end
-        m.typing = typing and true or false   -- ui/milomenu.lua: mueve la boca mientras escribe
-        -- cuadro de diálogo con el marco de las ventanas del juego (ui/ventana.lua) y un piquito que sale de la boca de Milo
-        local pad = 22
-        local nl, lh = T.lines(text, "body", 16, bw - 2 * pad)
-        local bh = 2 * pad + 22 + nl * lh
-        local MM = package.loaded["ui.milomenu"]
-        local mx, my = hx + hw * .5, hy + hh * .3
-        if MM and MM.rect and MM.available() then mx, my = MM.mouth() end
-        local side = (mx < bx) and bx or (bx + bw)        -- borde del cuadro más cercano a Milo
-        local baseY = math.max(by + 30, math.min(by + bh - 30, my))
-        local dx, dy = mx - side, my - baseY
-        local d = math.max(1, math.sqrt(dx * dx + dy * dy))
-        local reach = math.min(d - 10, 70)                -- la punta se queda cerca de su boca sin taparle la cara
-        local tipX, tipY = side + dx / d * reach, baseY + dy / d * reach
-        local inward = (side == bx) and 18 or -18
-        T.color({.06, .03, .08}, .9)
-        g.polygon("fill", side + inward, baseY - 11, tipX, tipY, side + inward, baseY + 11)
-        g.setLineWidth(3); T.color(T.gold, .9)
-        g.line(side, baseY - 10, tipX, tipY, side, baseY + 10); g.setLineWidth(1)
-        if not VW.flat(app, bx, by, bw, bh, {seed = 2}) then
-            T.rrect(bx, by, bw, bh, 14, {.16, .08, .2}, .94)
-        end
-        T.text("Milo", bx + pad, by + pad - 4, "bold", 15, {1, .65, .88}, 200, "left")
-        local hearts = math.max(0, math.min(M.AMIGOS, mm.amistad))
-        T.text(have(app) and "amigos <3" or (hearts .. "/" .. M.AMIGOS .. " <3"), bx + bw - pad - 100, by + pad - 4, "bold", 13, {1, .5, .75}, 100, "right")
-        T.text(shown, bx + pad, by + pad + 18, "body", 16, T.paper, bw - 2 * pad, "left")
-        -- respuestas, como en un chat
+        m.typing = typing and true or false
+        T.text(shown, bx + pad, by + pad + 14, "body", 17, T.paper, bw - 2 * pad, "left")
+        g.pop()
+        -- respuestas: entran una detrás de otra deslizándose
         if not typing then
-            local oy = by + bh + 10
+            local oy = by + bh + 12
+            local t1 = st.typedAt or now
+            if not st.typedAt or st.typedFor ~= st.tt then st.typedAt, st.typedFor = now, st.tt; t1 = now end
             for i, o in ipairs(opts) do
-                VW.button(app, "milo_opt" .. i, o[1], bx + 16, oy, bw - 16, 32, function()
-                    if o.f then
-                        mm.amistad = math.max(-6, math.min(M.AMIGOS + 5, mm.amistad + o.f))
-                        if o.f > 0 then app:play("tap", 1.2) end
-                    end
-                    if o[2] == "_adios" then
-                        text, opts, st.tt = "¿Ya te vas? :( Vale... pero vuelve pronto, guapo. Te guardo sitio en la R ;3", {{"Hasta luego", "_cerrar"}}, app.t
-                    elseif o[2] == "_cerrar" then close()
-                    elseif o[2] == "_give" then give(app, st)
-                    else set(o[2]); app:play("tap") end
-                end, {style = "ghost", size = 13})
-                oy = oy + 37
+                local ek = smooth((now - t1 - (i - 1) * .05) / .22)
+                if ek > 0 then
+                    VW.button(app, "milo_opt" .. i, o[1], bx + 24 + (1 - ek) * 40, oy, bw - 24, 32, function()
+                        if o.f then
+                            mm.amistad = math.max(-6, math.min(M.AMIGOS + 5, mm.amistad + o.f))
+                            if o.f > 0 then app:play("tap", 1.2) end
+                        end
+                        if o[2] == "_adios" then
+                            text, opts, st.tt = "¿Ya te vas? :( Vale... pero vuelve pronto, guapo. Te guardo sitio en la R ;3", {{"Hasta luego", "_cerrar"}}, app.t
+                        elseif o[2] == "_cerrar" then close()
+                        elseif o[2] == "_give" then give(app, st)
+                        else set(o[2]); app:play("tap") end
+                    end, {style = "ghost", size = 13})
+                end
+                oy = oy + 38
             end
         else
-            -- clic para terminar de escribir
             T.hit(app, bx, by, bw, bh, function() st.tt = app.t - 99 end, "milo_skip")
         end
     end

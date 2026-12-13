@@ -3671,19 +3671,11 @@ function V.unitCard(unit, atk, x, y, w, o)
     if unit.poison then effs[#effs + 1] = "poison" end
     if #effs > 0 then V.statusRing(effs, W, h, P, a, o.love or 1) end
     if #effs > 0 then
-        local gap = P * 2
-        local cw2 = ci * 2
-        local x0 = -(#effs * cw2 + (#effs - 1) * gap) / 2 + ci
+        local r = ci * 1.05
+        local gap = r * .55
+        local x0 = -((#effs - 1) * (2 * r + gap)) / 2
         for i, e in ipairs(effs) do
-            local cx = x0 + (i - 1) * (cw2 + gap)
-            local st = V.STATUS[e]
-            if e == "stun" then
-                chip(cx, -h/2 - P, ci, ci * .85, st.fill, nil)
-                V.stunIcon(cx, -h/2 - P, ci * 1.3, V.animTime(), a)
-            else
-                local pulse = (e == "love") and (o.love or 1) or nil
-                chip(cx, -h/2 - P, ci, ci * .85, st.fill, st.icon, st.icol, pulse)
-            end
+            V.statusBadge(e, x0 + (i - 1) * (2 * r + gap), -h / 2 - r * .25, r, a * ((e == "love") and (o.love or 1) or 1))
         end
     end
     if unit.mute then
@@ -3697,57 +3689,161 @@ function V.unitCard(unit, atk, x, y, w, o)
     T.gAlpha = oa
 end
 
--- Colores e iconos de los estados con borde (V.unitCard). fill/icon/icol: la ficha de encima; cell(i, j, k, t, shift): color de
--- una casilla del borde (k = 0 por fuera, 1 por dentro).
+-- Colores e iconos de los estados con borde (V.unitCard): color principal, color de brillo, icono y su color.
 local LOVE_A, LOVE_B = {1, .55, .78}, {1, .32, .62}
 V.STATUS = {
-    aegis = {fill = {.16,.12,.04}, icon = "shield", icol = T.gold,
-        cell = function(i, j, k) return k == 0 and {.03,.02,.04} or T.gold end},
-    stun = {fill = {.14,.10,.03},
-        cell = function(i, j, k, t, shift) return ((i + j + shift) % 4 < 2) and {1,.80,.12} or {.07,.05,.05} end},
-    love = {fill = {.30,.06,.18}, icon = "heart", icol = {1,.45,.72},
-        cell = function(i, j, k, t) local b = .5 + .5 * math.sin(t * 5.2 + (i + j) * .45); return T.mix(LOVE_A, LOVE_B, b) end},
-    poison = {fill = {.06,.16,.05}, icon = "skull", icol = {.62,1,.42},
-        cell = function(i, j, k, t, shift)
-            if (i * 7 + j * 3 + shift) % 6 == 0 then return {.80,1,.50} end   -- burbujas que avanzan por el borde
-            return k == 0 and {.10,.32,.08} or {.36,.82,.24}
-        end},
+    aegis  = {col = {1, .80, .32}, glow = {1, .92, .6}, icon = "shield", icol = {1, .9, .55}, dark = {.20, .14, .04}},
+    stun   = {col = {1, .80, .12}, glow = {1, .95, .5}, icol = {1, .85, .2}, dark = {.18, .12, .02}, dashed = true},
+    love   = {col = LOVE_A, glow = LOVE_B, icon = "heart", icol = {1, .5, .78}, dark = {.30, .05, .18}},
+    poison = {col = {.45, .95, .32}, glow = {.75, 1, .5}, icon = "skull", icol = {.7, 1, .5}, dark = {.05, .16, .04}, bubbles = true},
 }
 
--- Borde de casillas (pixel art, 2 de grosor, esquinas en escalón) alrededor de una carta centrada en (0, 0) de W x h. Con varios
--- estados, cada casilla pertenece al tramo del perímetro que le toca: se recorre desde el centro de abajo en sentido horario
--- (así con dos queda mitad izquierda / mitad derecha, igual que sus fichas de encima).
+-- Puntos del contorno de una carta (rectángulo de esquinas redondeadas) centrada en (0, 0), empezando en el centro de abajo y
+-- en sentido horario visto en pantalla, igualmente espaciados. Devuelve lista plana x, y.
+local ringCache = {}
+local function ringPoints(W, h, rad, n)
+    local key = math.floor(W) .. ":" .. math.floor(h) .. ":" .. n
+    local c = ringCache[key]
+    if c then return c end
+    local x0, y0, x1, y1 = -W / 2, -h / 2, W / 2, h / 2
+    rad = math.min(rad, W / 2, h / 2)
+    -- tramos: abajo (centro -> izq), esquina abajo-izq, lado izq (abajo -> arriba), esquina arriba-izq, arriba, ...
+    local segs = {
+        {"l", 0, y1, x0 + rad, y1}, {"a", x0 + rad, y1 - rad, math.pi / 2, math.pi},
+        {"l", x0, y1 - rad, x0, y0 + rad}, {"a", x0 + rad, y0 + rad, math.pi, 1.5 * math.pi},
+        {"l", x0 + rad, y0, x1 - rad, y0}, {"a", x1 - rad, y0 + rad, 1.5 * math.pi, 2 * math.pi},
+        {"l", x1, y0 + rad, x1, y1 - rad}, {"a", x1 - rad, y1 - rad, 0, math.pi / 2},
+        {"l", x1 - rad, y1, 0, y1},
+    }
+    local len = {}
+    local total = 0
+    for i, sg in ipairs(segs) do
+        local l = sg[1] == "l" and math.sqrt((sg[4] - sg[2]) ^ 2 + (sg[5] - sg[3]) ^ 2) or rad * math.pi / 2
+        len[i] = l; total = total + l
+    end
+    local pts = {}
+    for k = 0, n do
+        local d = total * k / n
+        for i, sg in ipairs(segs) do
+            if d <= len[i] or i == #segs then
+                local f = math.min(1, d / math.max(.0001, len[i]))
+                local x, y
+                if sg[1] == "l" then x, y = sg[2] + (sg[4] - sg[2]) * f, sg[3] + (sg[5] - sg[3]) * f
+                else
+                    -- esquinas en el sentido del contorno: abajo-izq de pi/2 a pi, arriba-izq de pi a 3pi/2,
+                    -- arriba-der de 3pi/2 a 2pi y abajo-der de 0 a pi/2 (y crece hacia abajo en pantalla)
+                    local a0, a1 = sg[4], sg[5]
+                    local an = a0 + (a1 - a0) * f
+                    x, y = sg[2] + math.cos(an) * rad, sg[3] + math.sin(an) * rad
+                end
+                pts[#pts + 1] = x; pts[#pts + 1] = y
+                break
+            end
+            d = d - len[i]
+        end
+    end
+    ringCache[key] = pts
+    return pts
+end
+
+-- Borde suave de los estados alrededor de una carta centrada en (0, 0) de W x h: sigue sus esquinas redondeadas, con un halo
+-- de luz y un filo brillante. Con varios estados, el contorno se reparte a partes iguales (desde el centro de abajo, en sentido
+-- horario: con dos queda mitad izquierda / mitad derecha, como sus fichas de encima). Cada uno se mueve a su manera: la Égida
+-- tiene un destello que la recorre, Aturdida va a trazos que avanzan, Enamorada late y el Veneno lleva burbujas.
 function V.statusRing(effs, W, h, P, a, loveK)
     local t = V.animTime() or 0
-    local th = 2
-    local x0, y0 = -W/2 - th * P, -h/2 - th * P
-    local cw, ch = math.floor((W + 2 * th * P) / P), math.floor((h + 2 * th * P) / P)
-    x0 = x0 - ((W + 2 * th * P) - cw * P) / 2; y0 = y0 - ((h + 2 * th * P) - ch * P) / 2
-    local shift = math.floor(t * 5)
     local n = #effs
-    local per = 2 * (cw + ch)
-    local function frac(i, j)
-        -- posición a lo largo del perímetro (0..1) desde el centro de abajo, en sentido horario visto en pantalla
-        local s
-        if j >= ch - th then s = (cw / 2 - i)                              -- abajo, hacia la izquierda
-        elseif i < th then s = cw / 2 + (ch - j)                           -- lado izquierdo, hacia arriba
-        elseif j < th then s = cw / 2 + ch + i                             -- arriba, hacia la derecha
-        else s = cw / 2 + ch + cw + j end                                  -- lado derecho, hacia abajo
-        if s < 0 then s = s + per end
-        return (s % per) / per
-    end
-    local function cell(i, j, k)
-        local corner = (i < 1 or i > cw - 2) and (j < 1 or j > ch - 2)
-        if corner and (i == 0 or i == cw - 1 or j == 0 or j == ch - 1) then return end
-        local e = effs[math.min(n, math.floor(frac(i, j) * n) + 1)]
+    local pad = math.max(3, W * .025)
+    local pts = ringPoints(W + 2 * pad, h + 2 * pad, W * .09, 160)
+    local np = #pts / 2 - 1
+    local oldStyle, oldJoin = g.getLineStyle(), g.getLineJoin()
+    g.setLineStyle("smooth"); g.setLineJoin("bevel")
+    local mode = g.getBlendMode()
+    for i, e in ipairs(effs) do
         local st = V.STATUS[e]
-        local al = .96 * (a or 1) * (e == "love" and (loveK or 1) or 1)
-        T.color(st.cell(i, j, k, t, shift), al)
-        g.rectangle("fill", x0 + i * P, y0 + j * P, P, P)
+        local i0, i1 = math.floor((i - 1) / n * np), math.floor(i / n * np)
+        local seg = {}
+        for k = i0, i1 do seg[#seg + 1] = pts[k * 2 + 1]; seg[#seg + 1] = pts[k * 2 + 2] end
+        if #seg >= 4 then
+            local al = (a or 1) * (e == "love" and (loveK or 1) or 1)
+            local beat = e == "love" and (.6 + .4 * math.max(0, math.sin(t * 5.2)) ^ 4) or 1
+            -- halo (suma) y sombra fina por fuera para que se lea sobre cualquier fondo
+            g.setBlendMode("alpha")
+            g.setLineWidth(W * .055); T.color({0, 0, 0}, .30 * al); g.line(seg)
+            g.setBlendMode("add")
+            g.setLineWidth(W * .07); T.color(st.glow, .16 * al * beat); g.line(seg)
+            g.setLineWidth(W * .035); T.color(st.col, .35 * al * beat); g.line(seg)
+            g.setBlendMode("alpha")
+            if st.dashed then
+                -- trazos que avanzan por el borde (cinta de peligro suave)
+                local step = 6
+                local off = math.floor(t * 18) % (step * 2)
+                for k = 1, #seg / 2 - 1, 1 do
+                    if (k + off) % (step * 2) < step then
+                        g.setLineWidth(W * .028); T.color(st.col, .95 * al)
+                        g.line(seg[k * 2 - 1], seg[k * 2], seg[k * 2 + 1], seg[k * 2 + 2])
+                    end
+                end
+            else
+                g.setLineWidth(W * .022); T.color(st.col, .95 * al); g.line(seg)
+                g.setLineWidth(math.max(1, W * .008)); T.color({1, 1, 1}, .55 * al); g.line(seg)
+            end
+            -- destello que recorre el tramo (Égida y Enamorada) / burbujas (Veneno)
+            local cnt = #seg / 2
+            if not st.dashed and not st.bubbles then
+                local f = (t * .45 + i * .3) % 1
+                local k = math.max(1, math.min(cnt, math.floor(f * cnt) + 1))
+                g.setBlendMode("add")
+                T.color(st.glow, .8 * al)
+                g.circle("fill", seg[k * 2 - 1], seg[k * 2], W * .035)
+                T.color({1, 1, 1}, .7 * al)
+                g.circle("fill", seg[k * 2 - 1], seg[k * 2], W * .015)
+                g.setBlendMode("alpha")
+            elseif st.bubbles then
+                for b = 1, 4 do
+                    local f = (t * .25 + b / 4) % 1
+                    local k = math.max(1, math.min(cnt, math.floor(f * cnt) + 1))
+                    local rr = W * (.012 + .01 * math.sin(t * 4 + b))
+                    T.color(st.glow, .85 * al)
+                    g.circle("fill", seg[k * 2 - 1], seg[k * 2] - math.sin(t * 3 + b) * 2, rr)
+                end
+            end
+        end
     end
-    for i = 0, cw - 1 do for k = 0, th - 1 do cell(i, k, k); cell(i, ch - 1 - k, k) end end
-    for j = th, ch - 1 - th do for k = 0, th - 1 do cell(k, j, k); cell(cw - 1 - k, j, k) end end
+    g.setBlendMode(mode)
+    g.setLineWidth(1); g.setLineStyle(oldStyle); g.setLineJoin(oldJoin)
 end
+
+-- Ficha de un estado encima de la carta: rombo de esquinas suaves con aro de color, brillo y su icono (ni cuadrada ni círculo).
+function V.statusBadge(e, cx, cy, r, a)
+    local st = V.STATUS[e]
+    if not st then return end
+    local t = V.animTime() or 0
+    local bob = math.sin(t * 2.2 + cx * .05) * r * .06
+    -- rombo de esquinas suaves: cuadrado redondeado (superelipse) girado 45 grados
+    local function diamond(rr)
+        local pts = {}
+        for k = 0, 47 do
+            local th = k / 48 * math.pi * 2
+            local c, sn = math.cos(th), math.sin(th)
+            local m = rr / ((math.abs(c) ^ 4 + math.abs(sn) ^ 4) ^ .25)
+            local x, y = c * m, sn * m
+            pts[#pts + 1] = cx + (x - y) * .7071; pts[#pts + 1] = cy + bob + (x + y) * .7071 * 1.08
+        end
+        return pts
+    end
+    local oldStyle = g.getLineStyle(); g.setLineStyle("smooth")
+    T.color({0, 0, 0}, .45 * a); g.polygon("fill", diamond(r * 1.12))
+    T.color(st.col, a); g.polygon("fill", diamond(r))
+    T.color(st.dark, .96 * a); g.polygon("fill", diamond(r * .8))
+    local mode = g.getBlendMode()
+    g.setBlendMode("add"); T.color(st.glow, .25 * a); g.polygon("fill", diamond(r * .8)); g.setBlendMode(mode)
+    g.setLineWidth(math.max(1, r * .08)); T.color({1, 1, 1}, .45 * a); g.polygon("line", diamond(r * .92)); g.setLineWidth(1)
+    g.setLineStyle(oldStyle)
+    if e == "stun" then V.stunIcon(cx, cy + bob, r * 1.1, V.animTime(), a)
+    elseif st.icon then T.icon(st.icon, cx, cy + bob, r * .48, st.icol, a) end
+end
+
 
 -- Cinta de peligro e icono de una ficha aturdida centrada en (0, 0) con tamaño w x h (en el sistema de la ficha).
 function V.stunMarks(card, w, h, a)
