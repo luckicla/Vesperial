@@ -36,6 +36,7 @@ local INK = {
     help    = {c0=hex("#050307"), c1=hex("#231a33"), c2=hex("#8a76b8"), gold=hex("#e8dcc0")},   -- lavanda
     mods    = {c0=hex("#050307"), c1=hex("#231a33"), c2=hex("#8a76b8"), gold=hex("#e8dcc0")},
     newrun  = {c0=hex("#070402"), c1=hex("#2a1606"), c2=hex("#b07a2a"), gold=hex("#ffd873")},   -- ámbar (preparar expedición)
+    opening = {c0=hex("#05020c"), c1=hex("#2c0b55"), c2=hex("#c04ae0"), gold=hex("#ffd873"), speed=.35},   -- abrir sobres: más vivo
 }
 B.INK = INK
 local inkShader, inkK, inkPal, inkT = nil, 0, nil, math.random() * 50
@@ -44,7 +45,7 @@ local inkCur = {c0={0,0,0}, c1={0,0,0}, c2={0,0,0}, gold={0,0,0}}
 -- más deprisa y brilla más cuando la canción sube, late con los graves, cambia de color poco a poco en cada cambio de
 -- sección y da un pulso de luz con un cambio de color más fuerte en los golpes grandes. Todo suave, y menos cuanto más
 -- apagada suena (al preparar la expedición casi nada; en el mapa algo; en combate entero). Con «movimiento» apagado, nada.
-local rhythm, groove = nil, {hue = 0, hueT = 0, hit = 0, lastPos = nil, e = 0, b = 0}
+local rhythm, groove = nil, {hue = 0, hueT = 0, hit = 0, lastPos = nil, e = 0, b = 0, pump = 0, drift = 0, turn = 0}
 local function rhythmData()
     if rhythm == nil then
         local ok, r = pcall(require, "music.batalla_ritmo")
@@ -86,6 +87,10 @@ local function grooveStep(app, dt)
                 end
             end
             for _, t in ipairs(data.secs or {}) do if crossed(t) then groove.hueT = groove.hueT + 1 end end
+            -- bombo: el fondo «bombea» (se acerca un poco y se ilumina el centro) y vuelve enseguida
+            for k, t in ipairs(data.kicks or {}) do
+                if crossed(t) then groove.pump = math.max(groove.pump, (data.kf and data.kf[k]) or .8) end
+            end
         end
         groove.lastPos = pos
     else
@@ -94,7 +99,11 @@ local function grooveStep(app, dt)
     end
     groove.R = (groove.R or 0) + (R - (groove.R or 0)) * math.min(1, dt * 2)
     groove.hit = math.max(0, groove.hit - dt * 1.4)
-    local target = HUES[(groove.hueT % #HUES) + 1] * math.min(1, groove.R * 1.3)
+    groove.pump = groove.pump * math.exp(-dt * 7)            -- el bombeo se va en un cuarto de segundo
+    -- mientras suena: giro lento extra y deriva de color muy lenta (una vuelta de color en unos dos minutos y medio)
+    groove.turn = groove.turn + dt * .035 * groove.R
+    groove.drift = groove.drift + dt * .04 * groove.R
+    local target = (HUES[(groove.hueT % #HUES) + 1] + .35 * math.sin(groove.drift)) * math.min(1, groove.R * 1.3)
     groove.hue = groove.hue + (target - groove.hue) * math.min(1, dt * (groove.hit > .5 and 2.5 or .6))
 end
 local NUM = {"goldAmt","spin","flow","swirl","zoom","contrast","intensity","sigil","stars","center"}
@@ -215,7 +224,8 @@ function B.draw(app, mode, dim)
         grooveStep(app, dt)
         local gR = groove.R or 0
         local gE, gB = groove.e * gR, groove.b * gR
-        spinT = (spinT + dt * cur.spin * m * (1 + 1.2 * gB + 1.5 * groove.hit)) % (math.pi * 2 * 64)
+        local gP = groove.pump * gR
+        spinT = (spinT + dt * cur.spin * m * (1 + 1.2 * gB + 1.5 * groove.hit) + dt * .035 * gR) % (math.pi * 2 * 64)
         flowT = flowT + dt * cur.flow * m * (1 + .9 * gE + 1.2 * groove.hit)
         last = app.t
         G.push("all"); G.setCanvas(canvas); G.origin(); G.setScissor(); G.clear(0, 0, 0, 1)
@@ -226,7 +236,7 @@ function B.draw(app, mode, dim)
             inkPal = ipal
         end
         inkK = inkK + ((ipal and 1 or 0) - inkK) * k
-        inkT = inkT + dt * .1 * m
+        inkT = inkT + dt * ((inkPal and inkPal.speed) or .1) * m
         if inkK > .003 and inkShader == nil then
             local ok, s2 = pcall(G.newShader, "fondo_tinta.glsl")
             inkShader = ok and s2 or false
@@ -242,8 +252,8 @@ function B.draw(app, mode, dim)
             local params = {uRes={RW, RH}, uTime=app.t, uSpinT=spinT, uFlowT=flowT, uPix=RH / 360,
                 uC0=cur.c0, uC1=hueRot(cur.c1, hu), uC2=hueRot(cur.c2, hu), uGold=cur.gold, uPulseC={1, .8, .4},
                 uGoldAmt=cur.goldAmt * (1 + .5 * gE), uContrast=cur.contrast + .35 * gE + .4 * groove.hit,
-                uIntensity=cur.intensity * (1 + .18 * gE + .10 * gB + .25 * groove.hit), uZoom=cur.zoom * (1 + .02 * gB),
-                uSigil=0, uStars=app.data.options.particles and cur.stars or 0, uCenter=cur.center,
+                uIntensity=cur.intensity * (1 + .15 * gE + .12 * gP + .25 * groove.hit), uZoom=cur.zoom * (1 - .03 * gP),
+                uSigil=0, uStars=0, uCenter=cur.center + .12 * gP + .2 * groove.hit,
                 uSwirl=cur.swirl, uPulse=pulse, uPulseR=math.min(1.5, (app.t - (app.pulseTime or -9)) * .6),
                 uCrt=.6, uFocus={.5, .5}}
             for k2, v in pairs(params) do pcall(shader.send, shader, k2, v) end
@@ -255,7 +265,7 @@ function B.draw(app, mode, dim)
         if inkK > .003 and inkShader and inkPal then
             for _, n in ipairs(COL) do for j = 1, 3 do inkCur[n][j] = inkCur[n][j] + (inkPal[n][j] - inkCur[n][j]) * k end end
             G.setShader(inkShader)
-            local ip = {uRes={RW, RH}, uTime=app.t, uFlowT=inkT, uStars=app.data.options.particles and 1 or 0,
+            local ip = {uRes={RW, RH}, uTime=app.t, uFlowT=inkT, uStars=0,
                 uC0=inkCur.c0, uC1=inkCur.c1, uC2=inkCur.c2, uGold=inkCur.gold}
             for k2, v in pairs(ip) do pcall(inkShader.send, inkShader, k2, v) end
             G.setColor(1, 1, 1, inkK)

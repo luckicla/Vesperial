@@ -423,13 +423,7 @@ function S.draw(app)
     -- cursor: mano abierta encima de una carta, cerrada mientras la llevas
     if held then require("ui.cursor").hint(app, "agarrar")
     elseif not app.modal and cardAt(app.mx or -9999, app.my or -9999) then require("ui.cursor").hint(app, "abierta") end
-    if app.data.options.particles and motion then
-        for i = 1, 14 do
-            local px = (i * 97 + t * (8 + i)) % 1100 + 90
-            local py = 700 - ((t * (14 + i * 3) + i * 53) % 640)
-            T.glow(px, py, 6 + (i % 3) * 3, T.gold, .5)
-        end
-    end
+    -- (antes flotaban puntitos dorados por el fondo: quitados, el fondo de tinta queda más limpio)
     T.gAlpha = oldGA
     if OM then OM.overlay(app) end
     -- Tsukiko se presenta una vez y te da su carta (ui/tsukiko.lua); nunca durante la intro del arranque

@@ -47,8 +47,8 @@ local function nameKey(def)
     return k
 end
 
--- Rareza para ordenar: las cartas «black» (el Jester) cuentan como Mítica (su rareza no se muestra).
-local function rarityOf(def) return def.black and 3 or def.rarity or 1 end
+-- Rareza para ordenar: las cartas Black (Milo, Tsukiko, Sketch) son las más raras de todas, por encima de Arcano (5).
+local function rarityOf(def) return def.black and 5 or def.rarity or 1 end
 
 -- Estado -------------------------------------------------------------------------------------------------------------
 -- Lee el orden guardado de un sitio: devuelve id de opción y si es descendente.
@@ -102,6 +102,9 @@ function O.sortBy(list, by, desc, acc)
     table.sort(rows, function(a, b)
         if a.hid ~= b.hid then return not a.hid end
         if a.hid then return a.i < b.i end
+        -- las Black van siempre primero, se ordene por lo que se ordene y en los dos sentidos
+        local ab, bb = a.d.black == true, b.d.black == true
+        if ab ~= bb then return ab end
         if a.v ~= b.v then
             if a.v == nil then return false end
             if b.v == nil then return true end
