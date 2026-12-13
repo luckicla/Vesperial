@@ -7,6 +7,9 @@ local RT = {}
 function RT.draw(app, rt)
     if not rt then return false end
     local k = (app.t - rt.t0) / rt.dur
+    local dir = rt.dir or 1                                     -- 1: entra por la derecha (rival); -1: por la izquierda (tú)
+    local G = rt.green
+    local function C3(r, g2, b) if G then return {r * .35, math.min(1, g2 * 2.2 + r * .55), b * .7 + .02} end return {r, g2, b} end
     if k >= 1 then return false end
     local function sm(x) x = math.max(0, math.min(1, x)); return x * x * (3 - 2 * x) end
     local function back(x) x = math.max(0, math.min(1, x)); local c = 1.7; return 1 + (c + 1) * (x - 1) ^ 3 + c * (x - 1) ^ 2 end
@@ -14,10 +17,10 @@ function RT.draw(app, rt)
     local cy, bh = 330, 132
     -- latido rojo en los bordes
     local pul = (1 - k) * (.5 + .5 * math.sin(app.t * 14))
-    T.fill({.55, .02, .04}, .10 * open + .06 * pul * open)
+    T.fill(C3(.55, .02, .04), .10 * open + .06 * pul * open)
     for i = 0, 4 do
         local m = 20 + i * 26
-        T.color({.35, 0, .02}, .06 * open)
+        T.color(C3(.35, 0, .02), .06 * open)
         g.rectangle("fill", T.X0, T.Y0, T.X1 - T.X0, m)
         g.rectangle("fill", T.X0, T.Y1 - m, T.X1 - T.X0, m)
     end
@@ -25,31 +28,31 @@ function RT.draw(app, rt)
     -- franja
     local h = bh * open
     g.push()
-    g.translate(640, cy); g.rotate(-.05); g.translate(-640, -cy)
-    T.color({.10, .01, .03}, .88)
+    g.translate(640, cy); g.rotate(-.05 * dir); g.translate(-640, -cy)
+    T.color(C3(.10, .01, .03), .88)
     g.rectangle("fill", T.X0 - 60, cy - h / 2, T.X1 - T.X0 + 120, h)
     -- bandas que corren por dentro
-    T.color({.45, .04, .08}, .35)
+    T.color(C3(.45, .04, .08), .35)
     for i = 0, 7 do
-        local x = T.X0 - 200 + ((app.t * 900 + i * 260) % (T.X1 - T.X0 + 400))
+        local x = T.X0 - 200 + ((dir * app.t * 900 + i * 260) % (T.X1 - T.X0 + 400))
         g.polygon("fill", x, cy - h / 2, x + 60, cy - h / 2, x + 20, cy + h / 2, x - 40, cy + h / 2)
     end
-    T.color({1, .30, .26}, .95)
+    T.color(C3(1, .30, .26), .95)
     g.rectangle("fill", T.X0 - 60, cy - h / 2 - 3, T.X1 - T.X0 + 120, 3)
     g.rectangle("fill", T.X0 - 60, cy + h / 2, T.X1 - T.X0 + 120, 3)
-    T.color({1, .75, .4}, .5)
+    T.color(C3(1, .75, .4), .5)
     g.rectangle("fill", T.X0 - 60, cy - h / 2 + 3, T.X1 - T.X0 + 120, 1)
     g.pop()
     -- título y nombre
     local tin = back((k - .06) / .22)
     local tout = sm((k - .80) / .14)
-    local tx = 640 + (1 - tin) * 700 - tout * 900
+    local tx = 640 + dir * ((1 - tin) * 700 - tout * 900)
     local a = math.min(1, (k - .06) / .08) * (1 - tout)
     if a > 0 then
         local shake = (k < .3) and math.sin(app.t * 70) * 3 * (1 - k / .3) or 0
-        T.shadowText(rt.title or "TURNO DEL RIVAL", tx - 600 + shake, cy - 50, "display", 64, {1, .32, .28}, 1200, "center", a)
-        local nx = 640 - (1 - sm((k - .14) / .2)) * 600 + tout * 600
-        T.text(rt.name or "", nx - 600, cy + 22, "ui", 22, {1, .85, .8}, 1200, "center", a)
+        T.shadowText(rt.title or "TURNO DEL RIVAL", tx - 600 + shake, cy - 50, "display", 64, C3(1, .32, .28), 1200, "center", a)
+        local nx = 640 - dir * ((1 - sm((k - .14) / .2)) * 600 - tout * 600)
+        T.text(rt.name or "", nx - 600, cy + 22, "ui", 22, G and {.85, 1, .85} or {1, .85, .8}, 1200, "center", a)
     end
     return true
 end

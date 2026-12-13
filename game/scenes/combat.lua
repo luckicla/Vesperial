@@ -347,7 +347,9 @@ local function onEvent(kind, d)
             end
         end
         if d.side == "p" then
-            X.banner(fx, "Tu turno", "Ronda " .. f.round, T.gold, .95 * speed() + .2)
+            -- tu turno: la misma animación que la del rival, entrando por el otro lado y en verde, con una campanita más aguda
+            view.rivalTurn = {t0 = app.t, dur = 1.1 * speed() + .3, name = "Ronda " .. f.round, title = "TU TURNO", dir = -1, green = true}
+            app:play("campana", 1.35)
         else
             -- turno del rival: animación propia (drawRivalTurn), campana de fin de tu turno y swoosh
             view.rivalTurn = {t0 = app.t, dur = 1.25 * speed() + .35, name = foeOf().name}
@@ -1237,14 +1239,7 @@ local function drawSlot(side, lane, highlight)
             g.line(q[1], q[2] + q[4] * L, q[1], q[2], q[1] + q[3] * L, q[2])
         end
         g.setLineWidth(1)
-        -- destello de luz que recorre el borde del hueco (V.glint: luz con estela, no una bolita)
-        S.slotPts = S.slotPts or {}
-        local key = math.floor(w) .. "x" .. math.floor(h)
-        local base = S.slotPts[key]
-        if not base then base = V.rectPoints(w, h, 14, 140); S.slotPts[key] = base end
-        local pts = {}
-        for q = 1, #base, 2 do pts[q] = base[q] + x + w / 2; pts[q + 1] = base[q + 1] + y + h / 2 end
-        V.glint(pts, (rt * .08 + lane * .17 + (side == "e" and .5 or 0)) % 1, .26, c, 3, .7 + .3 * pump)
+        -- (sin destellos en los huecos de la mesa: los brillos solo van en las cartas)
         -- palo que flota y gira despacio
         g.push(); g.translate(x + w / 2, y + h / 2 + math.sin(ph * .8) * 3); g.scale(1 + .06 * pump)
         T.suitIcon(4, 0, 0, 14, c, .14 + .08 * br)
@@ -2349,7 +2344,7 @@ local function drawCombatBody(a)
             if v then
                 local can = f.active == "p" and F.costOf(f, f.p, inst) <= f.p.mana and #targetsFor(i) > 0
                 local ready = can and not busy()
-                local fl = v.drawn and math.min(1, (app.t - v.drawn) / .45) * 2 - 1 or 1
+                local fl = v.drawn and math.max(-1, math.min(1, (app.t - v.drawn) / .45) * 2 - 1) or 1   -- (en el mazo, esperando: boca abajo sin estirarse)
                 local dy, dr, dx, dsc = idleOf(inst.uid, 2.4, fl >= 1 and restNear(v, lay[i].x, lay[i].y) or 0)
                 local reactOk = reactPlayable(inst, i)
                 V.card(inst.id, inst.up, v.x + dx, v.y + dy, HAND_W * v.s * dsc, {rot=v.r + dr, flip=fl, hover=false, hkey="hand" .. inst.uid, cost=handCost(inst), face=faceOf(inst.id), noTilt=dense or nil,
