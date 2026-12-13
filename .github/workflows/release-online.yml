@@ -4,9 +4,11 @@ name: Release Vesperal Online
 # lleva game/build_mode.lua = "online" (generado aquí, nunca en el repositorio) y su propio nombre, icono y archivos.
 # La release NO es la «latest» del repositorio (make_latest: false): /releases/latest sigue siendo el juego normal.
 
+# Canal beta: lo que se sube a la rama «beta» sale como PRERELEASE (solo canal Beta del launcher).
+
 on:
   push:
-    branches: [main]
+    branches: [main, beta]
     paths: ["game/online_version.lua"]
   workflow_dispatch:
 
@@ -14,7 +16,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: release-online
+  group: release-online-${{ github.ref_name }}
   cancel-in-progress: true   # la versión nueva sustituye a la que se estaba compilando
 
 jobs:
@@ -217,7 +219,8 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: online-v${{ needs.windows.outputs.v }}
-          name: Vesperal Online ${{ needs.windows.outputs.v }}
+          name: Vesperal Online ${{ needs.windows.outputs.v }}${{ github.ref_name == 'beta' && ' (beta)' || '' }}
+          prerelease: ${{ github.ref_name == 'beta' }}
           body: |
             Vesperal Online ${{ needs.windows.outputs.v }}. Se instala y se actualiza desde Vesperal Launcher, aparte del juego normal.
             Comparte los datos personales con Vesperal (misma carpeta de guardado y misma cuenta).
