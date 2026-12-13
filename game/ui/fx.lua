@@ -108,7 +108,7 @@ end
 function X.drawDefeat(app)
     local at = app.defeatAt
     if not at then return end
-    local t = app.t - at
+    local t = math.max(0, app.t - at)
     if t > 2.6 then return end
     local k = t < .15 and t / .15 or math.max(0, 1 - (t - .15) / 2.45)
     k = k * k

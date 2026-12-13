@@ -456,8 +456,10 @@ function love.update(dt)
         -- ganado: tras «Victoria» y su onda, directo a la pista de la siguiente zona (mapa/botín), con el fundido de siempre
         local okV, cmb = pcall(require, "scenes.combat")
         local cv = okV and cmb._view and cmb._view()
-        if run and run.fight and run.fight.outcome == "win" and cv and cv.outcomeAt and app.t - cv.outcomeAt > 1.4 then
-            music, muffle = OUT, false
+        -- outcomeAt va con el reloj de batalla (view.clk a x1.5/x2/x3): se compara con ese mismo reloj
+        local now = cv and cv.clk or app.t
+        if run and run.fight and run.fight.outcome == "win" and cv and cv.outcomeAt and now - cv.outcomeAt > 1.4 then
+            music, muffle = "run_intro", false   -- la misma del botín y el mapa: sin cambiar dos veces de pista
         end
     elseif sn and not ({menu=1, help=1, album=1, options=1, stats=1})[sn] then
         -- escenas de Vesperal Online (duelo, relevos, todos contra todos, cooperativo, sala, Tienda...): online/music.lua
@@ -579,6 +581,7 @@ end
 local function shockBegin()
     local sh = app.shock
     if not sh then return false end
+    if sh.t0 > app.t then sh.t0 = app.t end   -- seguro: una onda con hora futura (otro reloj) empieza ya, no más tarde
     if app.t - sh.t0 > sh.dur then app.shock = nil; return false end
     if shockShader == nil then
         local ok, s = pcall(g.newShader, SHOCK_SRC)
