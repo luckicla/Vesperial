@@ -1124,7 +1124,12 @@ local BLACK_TINT, BLACK_DARK, BLACK_EDGE = {.20, .18, .25}, {.01, .01, .02}, {.0
 local function frameColors(card)
     local suit = C.suits[card.suit]
     local rar = C.rarities[card.rarity]
-    if card.black then return BLACK_TINT, BLACK_DARK, BLACK_EDGE end
+    if card.black then
+        -- marco propio de una BlackCard (data/cards.lua: frame = {tint, dark, edge}); si no, el negro de siempre
+        local fr = card.frame
+        if fr then return fr.tint or BLACK_TINT, fr.dark or BLACK_DARK, fr.edge or BLACK_EDGE end
+        return BLACK_TINT, BLACK_DARK, BLACK_EDGE
+    end
     return suit.color, suit.dark, rar.color
 end
 
