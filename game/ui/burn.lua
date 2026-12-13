@@ -274,6 +274,13 @@ local function sparks(st, o, dt)
                     parts[#parts+1] = {x=px, y=py, vx=rnd2(-10, 10), vy=-rnd2(15, 40), life=rnd2(1, 1.6), t=0,
                         size=rnd2(6, 11), c={.2,.18,.17}, drag=1, grav=-12}
                 end
+                -- llamas de verdad en el frente (art/particulas de Kenney) y, de vez en cuando, humo y chamuscado
+                local X = require("ui.fx")
+                if X.flames and love.math.random() < .35 then X.flames(fx, px - 4, py - 4, 8, 8, 1, ({{1, .7, .3}, {1, .5, .15}, {1, .82, .45}})[love.math.random(3)]) end
+                if X.smoke and love.math.random() < .05 then X.smoke(fx, px, py, 1, {.28, .25, .24}, 40) end
+                if X.sprite and love.math.random() < .03 then
+                    X.sprite(fx, ({"scorch_01", "scorch_02", "scorch_03"})[love.math.random(3)], px, py, {size = 30, size1 = 50, c = {1, .5, .2}, life = .35, add = true})
+                end
             end
         end
     end

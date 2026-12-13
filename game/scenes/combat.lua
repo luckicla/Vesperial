@@ -230,6 +230,57 @@ local function jesterSays(side, text, face, lane, id, col)
     X.float(view.fx, LANE_X[l], ROW_Y[side] - 96, text, col or {1, .55, .8}, 20, {font="display", life=2.2, rise=34})
 end
 -- Tsukiko (yandere): sus frases al seducir, al recibir un golpe y al envenenar. Color morado; caras de art/blackcard/s4_tsukiko.
+-- Animación de «Turno del rival»: franja carmesí que se abre de golpe, título que entra desde la derecha con rebote, el nombre
+-- del rival desde la izquierda, latido rojo en los bordes de la pantalla y la franja que se cierra al final.
+local function drawRivalTurn()
+    local rt = view and view.rivalTurn
+    if not rt then return end
+    local k = (app.t - rt.t0) / rt.dur
+    if k >= 1 then view.rivalTurn = nil; return end
+    local function sm(x) x = math.max(0, math.min(1, x)); return x * x * (3 - 2 * x) end
+    local function back(x) x = math.max(0, math.min(1, x)); local c = 1.7; return 1 + (c + 1) * (x - 1) ^ 3 + c * (x - 1) ^ 2 end
+    local open = sm(k / .14) * (1 - sm((k - .82) / .18))          -- alto de la franja (0..1)
+    local cy, bh = 330, 132
+    -- latido rojo en los bordes
+    local pul = (1 - k) * (.5 + .5 * math.sin(app.t * 14))
+    T.fill({.55, .02, .04}, .10 * open + .06 * pul * open)
+    for i = 0, 4 do
+        local m = 20 + i * 26
+        T.color({.35, 0, .02}, .06 * open)
+        g.rectangle("fill", T.X0, T.Y0, T.X1 - T.X0, m)
+        g.rectangle("fill", T.X0, T.Y1 - m, T.X1 - T.X0, m)
+    end
+    if open <= .01 then return end
+    -- franja
+    local h = bh * open
+    g.push()
+    g.translate(640, cy); g.rotate(-.05); g.translate(-640, -cy)
+    T.color({.10, .01, .03}, .88)
+    g.rectangle("fill", T.X0 - 60, cy - h / 2, T.X1 - T.X0 + 120, h)
+    -- bandas que corren por dentro
+    T.color({.45, .04, .08}, .35)
+    for i = 0, 7 do
+        local x = T.X0 - 200 + ((app.t * 900 + i * 260) % (T.X1 - T.X0 + 400))
+        g.polygon("fill", x, cy - h / 2, x + 60, cy - h / 2, x + 20, cy + h / 2, x - 40, cy + h / 2)
+    end
+    T.color({1, .30, .26}, .95)
+    g.rectangle("fill", T.X0 - 60, cy - h / 2 - 3, T.X1 - T.X0 + 120, 3)
+    g.rectangle("fill", T.X0 - 60, cy + h / 2, T.X1 - T.X0 + 120, 3)
+    T.color({1, .75, .4}, .5)
+    g.rectangle("fill", T.X0 - 60, cy - h / 2 + 3, T.X1 - T.X0 + 120, 1)
+    g.pop()
+    -- título y nombre
+    local tin = back((k - .06) / .22)
+    local tout = sm((k - .80) / .14)
+    local tx = 640 + (1 - tin) * 700 - tout * 900
+    local a = math.min(1, (k - .06) / .08) * (1 - tout)
+    if a > 0 then
+        local shake = (k < .3) and math.sin(app.t * 70) * 3 * (1 - k / .3) or 0
+        T.shadowText("TURNO DEL RIVAL", tx - 600 + shake, cy - 50, "display", 64, {1, .32, .28}, 1200, "center", a)
+        local nx = 640 - (1 - sm((k - .14) / .2)) * 600 + tout * 600
+        T.text(rt.name or "", nx - 600, cy + 22, "ui", 22, {1, .85, .8}, 1200, "center", a)
+    end
+end
 local TSU_COL = {.80, .48, 1}
 local TSU = {
     seduce = {"Mírame solo a mí. A partir de ahora, solo a mí.", "Shh... ya eres mía. No duele. Todavía.", "¿Ves? Ya no puedes apartar la vista."},
@@ -336,8 +387,18 @@ local function onEvent(kind, d)
                 else jesterSays(d.side, "No me dejes así... que aún te quiero.", "triste") end
             end
         end
-        X.banner(fx, d.side == "p" and "Tu turno" or "Turno rival", d.side == "p" and ("Ronda " .. f.round) or foeOf().name,
-            d.side == "p" and T.gold or T.red, .95 * speed() + .2)
+        if d.side == "p" then
+            X.banner(fx, "Tu turno", "Ronda " .. f.round, T.gold, .95 * speed() + .2)
+        else
+            -- turno del rival: animación propia (drawRivalTurn), campana de fin de tu turno y swoosh
+            view.rivalTurn = {t0 = app.t, dur = 1.25 * speed() + .35, name = foeOf().name}
+            app:play("campana")
+            app:play("swoosh", .9)
+            if X.slash then
+                X.sprite(fx, "slash_04", 640, 330, {size = 900, size1 = 1100, c = {1, .35, .3}, life = .35, rot = -.08, add = true, keep = true})
+                X.sprite(fx, "trace_03", 380, 330, {size = 260, c = {1, .5, .4}, life = .3, rot = math.pi / 2, vx = 900, add = true})
+            end
+        end
         app:play("turn")
         if d.side == "p" then view.swapSel = {} end
         view.combo = nil
@@ -359,6 +420,7 @@ local function onEvent(kind, d)
             if c.type == "spell" then view.showcase = {inst=inst, t0=app.t, side="p", dur=.6 * speed(), hold=true} end
         end
         app:play("place")
+        app:play("draw", .9)   -- y el sonido de repartir una carta
     elseif kind == "summon" then
         local u = d.unit
         local x, y = LANE_X[d.lane], ROW_Y[d.side]
@@ -376,7 +438,11 @@ local function onEvent(kind, d)
         v.enter = {t0 = app.t, big = rar >= 3, col = rcol, rar = rar}
         X.burst(fx, x, y + UH/2 - 10, {.85,.75,.6}, 16, 160, .5, 4)
         X.burst(fx, x, y, suitCol(C.byId[u.id].suit), 12, 120, .6, 5)
+        X.anim(fx, "humo_blanco", x, y + UH/2 - 20, {size = 150, size1 = 210, life = .55, c = {.9, .88, .95}, a = .7})
+        if C.byId[u.id].token then X.anim(fx, "humo_blanco", x, y, {size = 170, size1 = 240, life = .6, a = .85}) end
         if rar >= 3 then
+            X.aura(fx, x, y, rcol, 120, .6)
+            X.stars(fx, x, y, rcol, rar == 4 and 14 or 9, 110)
             X.flashScreen(fx, rcol, rar == 4 and .3 or .2)
             X.ring(fx, x, y, 90, rcol, .6)
             X.ring(fx, x, y, 140, rcol, .8)
@@ -405,6 +471,7 @@ local function onEvent(kind, d)
         if v then v.flash = 1 end
         if C.byId[d.unit.id] and C.byId[d.unit.id].black and d.n > 0 then jesterMood(d.side, love.math.random() < .5 and "avergonzada" or "enfado", 1.8) end
         X.float(fx, x, y - 10, "-" .. d.n, T.red, 40 + math.min(24, d.n * 3))
+        X.slash(fx, x, y, {1, .8, .65}, d.n >= 4)
         X.burst(fx, x, y, {1,.55,.35}, 10 + d.n * 3, 220, .5, 5)
         X.ring(fx, x, y, 60 + d.n * 8, {1,.7,.4}, .35)
         X.shake(fx, 3 + d.n * 1.2)
@@ -424,6 +491,7 @@ local function onEvent(kind, d)
             end
             if d.n >= 4 then view.hitstop = app.t + .09 end
             X.float(fx, h.x, h.y, "-" .. d.n, T.red, 48 + math.min(30, d.n * 3))
+            X.slash(fx, h.x, h.y, {1, .7, .6}, d.n >= 5)
             X.burst(fx, h.x, h.y, {1,.4,.3}, 14 + d.n * 3, 260, .6, 6)
             X.shake(fx, 4 + d.n * 1.5)
             view.heroFlash[d.side] = 1
@@ -434,11 +502,13 @@ local function onEvent(kind, d)
         local h = HERO[d.side]
         X.float(fx, h.x, h.y - 20, "+" .. d.n, T.green, 36)
         X.burst(fx, h.x, h.y, T.green, 18, 150, .8, 5)
+        X.stars(fx, h.x, h.y, {.55, 1, .6}, 8, 60)
         app:play("heal")
     elseif kind == "shield" then
         local h = HERO[d.side]
         X.float(fx, h.x, h.y - 20, "+" .. d.n .. " escudo", T.blue, 26, {font="ui"})
         X.ring(fx, h.x, h.y, h.r + 30, T.blue, .6)
+        X.aura(fx, h.x, h.y, {.5, .75, 1}, h.r + 40, .55)
         app:play("shield")
     elseif kind == "mana" then
         local x, y = d.side == "p" and 210 or 700, d.side == "p" and 650 or 80
@@ -456,6 +526,8 @@ local function onEvent(kind, d)
         view.ghosts[#view.ghosts+1] = {unit=u, atk=0, x=v.x, y=v.y, t0=app.t, side=d.side}
         X.burst(fx, v.x, v.y, suitCol(C.byId[u.id].suit), 40, 280, .9, 6)
         X.ring(fx, v.x, v.y, 110, suitCol(C.byId[u.id].suit), .5)
+        X.anim(fx, "humo_negro", v.x, v.y, {size = 190, size1 = 260, life = .9, a = .85})
+        X.smoke(fx, v.x, v.y, 4, T.mix(suitCol(C.byId[u.id].suit), {.3, .28, .32}, .5), 80)
         X.float(fx, v.x, v.y - 50, d.side == "e" and "¡Derribada!" or "Caída", d.side == "e" and T.gold or T.muted, 26, {font="display", life=1.2})
         view.vis[u.uid] = nil
         view.hitstop = app.t + .08
@@ -502,11 +574,15 @@ local function onEvent(kind, d)
         X.float(fx, LANE_X[d.lane], ROW_Y[d.side] - 40, "¡Venganza!", T.violet, 26, {font="display"})
     elseif kind == "stun" then
         X.float(fx, LANE_X[d.lane], ROW_Y[d.side] - 20, "Aturdida", {1,.82,.2}, 22, {font="ui"})
+        X.sparks(fx, LANE_X[d.lane], ROW_Y[d.side], {1, .85, .3}, 4)
     elseif kind == "stun_end" then
         X.float(fx, LANE_X[d.lane], ROW_Y[d.side] - 20, "Se recupera", T.muted, 18, {font="ui"})
     elseif kind == "aegis" then
         X.float(fx, LANE_X[d.lane], ROW_Y[d.side] - 20, "Protección", T.gold, 24, {font="ui"})
         X.ring(fx, LANE_X[d.lane], ROW_Y[d.side], 80, T.gold, .5)
+        X.aura(fx, LANE_X[d.lane], ROW_Y[d.side], T.gold, 90, .5)
+        X.anim(fx, "fogonazo", LANE_X[d.lane], ROW_Y[d.side], {size = 140, life = .3, add = true})
+        X.sparks(fx, LANE_X[d.lane], ROW_Y[d.side], T.gold, 3)
         app:play("shield")
     elseif kind == "bolt" then
         local x1, y1 = posOf(d.from)
@@ -654,6 +730,8 @@ local function onEvent(kind, d)
         local POI = {.55, 1, .38}
         X.float(fx, LANE_X[d.lane], ROW_Y[d.side] - 40, "Envenenada", POI, 22, {font="display", life=1.4})
         X.burst(fx, LANE_X[d.lane], ROW_Y[d.side], POI, 22, 160, .8, 4)
+        X.anim(fx, "nube_veneno", LANE_X[d.lane], ROW_Y[d.side], {size = 170, size1 = 230, life = .8, a = .85})
+        X.smoke(fx, LANE_X[d.lane], ROW_Y[d.side], 4, {.45, .95, .35}, 70)
         app:play("burn", .8)
         local ts = d.side == "p" and "e" or "p"
         if d.by == TSUKIKO then
@@ -665,6 +743,8 @@ local function onEvent(kind, d)
         end
     elseif kind == "poison_tick" then
         X.burst(fx, LANE_X[d.lane], ROW_Y[d.side], {.55, 1, .38}, 10, 90, .5, 3)
+        X.anim(fx, "nube_veneno", LANE_X[d.lane], ROW_Y[d.side] - 10, {size = 120, size1 = 160, life = .6, a = .7})
+        X.smoke(fx, LANE_X[d.lane], ROW_Y[d.side], 2, {.45, .95, .35}, 50)
     elseif kind == "relic" then
         -- aviso de una reliquia (d.id, d.msg, d.sub; con d.banner un banner, si no un texto flotante)
         local r = K.relicById[d.id]
@@ -1230,7 +1310,7 @@ local function drawUnit(side, lane, u, glow, dimmed)
     end
         V.unitCard(u, lAtk or F.attackOf(f, f[side], lane), v.x + ox + ix, v.y + oy + drop + ib + eb, UH * V.CW / V.CH * v.s * 1.0, {rot = ir,
         alpha=ea, ready=canAtk, outline=pinned and T.gold or nil, outlineAlpha=.9, hover=hovered, key=u.uid or (side .. lane),
-        flash=v.flash, glow=glow, glowPulse=math.sin(app.t * 6) * .3 + .7, showSick=side == "p", liveHp=lHp, liveMax=lMax, face=faceOf(u.id, side), love=view.loveK and view.loveK[u.uid or (side .. lane)] or nil,
+        flash=v.flash, glow=glow, glowPulse=math.sin(app.t * 6) * .3 + .7, showSick=true, liveHp=lHp, liveMax=lMax, face=faceOf(u.id, side), love=view.loveK and view.loveK[u.uid or (side .. lane)] or nil,
         scale=(1 + usc) * isc, prio=true, squash=Dg.squash(land), dim=dimmed or nil,
         -- foil: online, el rival lleva los suyos (cos, del servidor); tuyas y contra la IA, los de tu perfil como siempre.
         cos=cosOfSide(side), foil=(not cosOfSide(side)) and ((not D or side == "p") and V.variant(u.id) or false) or nil,
@@ -2251,6 +2331,7 @@ local function drawCombatBody(a)
         T.shadowText("x" .. c.hits .. "  ·  " .. c.dmg .. " daño", 640, 104, "display", size, T.gold, 360, "left", a)
     end
     X.drawBanners(view.fx)
+    drawRivalTurn()
     SD.draw(app, view.sd, {x=14, y=50, w=240, h=38})
     -- resultado
     if not D and f.outcome and not busy() and view.outcomeAt and app.t - view.outcomeAt > .6 then

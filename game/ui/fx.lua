@@ -4,7 +4,7 @@ local g = love.graphics
 local X = {}
 
 function X.new(app)
-    return {app=app, parts={}, floats={}, bolts={}, banners={}, rings={}, shake=0, flash=0, flashColor={1,1,1}}
+    return {app=app, parts={}, floats={}, bolts={}, banners={}, rings={}, sprs={}, shake=0, flash=0, flashColor={1,1,1}}
 end
 
 local function rnd(a, b) return a + love.math.random() * (b - a) end
@@ -37,6 +37,105 @@ function X.inward(fx, cx, cy, r, color, n)
         fx.parts[#fx.parts+1] = {x=cx + math.cos(an) * d, y=cy + math.sin(an) * d,
             vx=-math.cos(an) * d / life, vy=-math.sin(an) * d / life, life=life, t=0, size=rnd(3, 6), c=color, drag=0, grav=0}
     end
+end
+
+-- ===== Partículas con imagen (art/particulas, de Kenney, CC0) =====
+-- Blancas: se tiñen con el color que se pida. Las de luz (destellos, fuego, tajos) se suman; el humo se pinta normal.
+-- Animaciones por fotogramas en art/particulas/anim/<nombre>_1.png...: explosion, humo_negro, humo_blanco, fogonazo, nube_veneno.
+-- Con «partículas» apagado salen muy pocas; con «movimiento» apagado, ninguna.
+local sprImgs, animSets = {}, {}
+local function loadImg(p)
+    if not love.filesystem.getInfo(p) then return false end
+    local ok, i = pcall(g.newImage, p, {mipmaps = true})
+    if not ok or not i then ok, i = pcall(g.newImage, p) end
+    if not (ok and i) then return false end
+    pcall(function() i:setFilter("linear", "linear"); i:setMipmapFilter("linear", 0) end)
+    return i
+end
+function X.sprImg(name)
+    local im = sprImgs[name]
+    if im == nil then im = loadImg("art/particulas/" .. name .. ".png"); sprImgs[name] = im end
+    return im or nil
+end
+local function animOf(name)
+    local f = animSets[name]
+    if f == nil then
+        f = {}
+        for i = 1, 30 do
+            local im = loadImg("art/particulas/anim/" .. name .. "_" .. i .. ".png")
+            if not im then break end
+            f[#f + 1] = im
+        end
+        if #f == 0 then f = false end
+        animSets[name] = f
+    end
+    return f or nil
+end
+local function sprOK(fx, keep)
+    local o = fx.app.data.options
+    if o.motion == false then return false end
+    if o.particles == false and not keep then return love.math.random() < .25 end
+    return true
+end
+-- Una partícula con imagen. o: size (px), size1 (tamaño final), c (color), a (opacidad), life, vx, vy, rot, spin, drag,
+-- grav, add (true = se suma: luz), keep (sale aunque las partículas estén apagadas).
+function X.sprite(fx, name, x, y, o)
+    o = o or {}
+    if not fx.sprs or not sprOK(fx, o.keep) then return end
+    local im = X.sprImg(name)
+    if not im then return end
+    fx.sprs[#fx.sprs + 1] = {img = im, x = x, y = y, vx = o.vx or 0, vy = o.vy or 0, rot = o.rot or 0, spin = o.spin or 0,
+        s0 = o.size or 64, s1 = o.size1 or o.size or 64, c = o.c or {1, 1, 1}, a = o.a or 1, life = o.life or .5, t = 0,
+        drag = o.drag or 0, grav = o.grav or 0, add = o.add ~= false, fin = o.fadeIn or .08}
+end
+-- Animación por fotogramas (dura life segundos repartidos entre sus fotogramas).
+function X.anim(fx, name, x, y, o)
+    o = o or {}
+    if not fx.sprs or not sprOK(fx, o.keep) then return end
+    local fr = animOf(name)
+    if not fr then return end
+    fx.sprs[#fx.sprs + 1] = {frames = fr, x = x, y = y, vx = o.vx or 0, vy = o.vy or 0, rot = o.rot or 0, spin = o.spin or 0,
+        s0 = o.size or 160, s1 = o.size1 or o.size or 160, c = o.c or {1, 1, 1}, a = o.a or 1, life = o.life or .6, t = 0,
+        drag = 0, grav = o.grav or 0, add = o.add == true, fin = 0}
+end
+local function pick(list) return list[love.math.random(#list)] end
+-- Atajos para el combate y las cartas
+function X.slash(fx, x, y, c, big)           -- tajo de un golpe (y fogonazo; explosión si es grande)
+    local r = rnd(-.6, .6)
+    X.sprite(fx, pick({"slash_01", "slash_02", "slash_03", "slash_04", "scratch_01"}), x, y, {size = big and 190 or 130, size1 = big and 230 or 160,
+        c = c or {1, .85, .7}, life = .28, rot = r, add = true, keep = true})
+    X.anim(fx, "fogonazo", x, y, {size = big and 170 or 110, life = .3, add = true, keep = true})
+    if big then X.anim(fx, "explosion", x, y, {size = 220, size1 = 260, life = .55, keep = true}) end
+end
+function X.smoke(fx, x, y, n, c, size)       -- bocanadas de humo que suben
+    for _ = 1, n or 4 do
+        X.sprite(fx, pick({"smoke_01", "smoke_02", "smoke_04", "smoke_07", "smoke_08"}), x + rnd(-20, 20), y + rnd(-14, 14),
+            {size = (size or 70) * rnd(.7, 1.1), size1 = (size or 70) * rnd(1.4, 2), c = c or {.6, .58, .65}, a = .55, life = rnd(.8, 1.4),
+            vx = rnd(-15, 15), vy = rnd(-60, -25), spin = rnd(-.8, .8), rot = rnd(0, 6.28), add = false, fadeIn = .15})
+    end
+end
+function X.flames(fx, x, y, w, h, n, c)       -- llamas sueltas que suben de una zona
+    for _ = 1, n or 4 do
+        X.sprite(fx, pick({"flame_01", "flame_02", "flame_03", "flame_04", "flame_05", "flame_06", "fire_01", "fire_02"}),
+            x + rnd(0, w or 0), y + rnd(0, h or 0), {size = rnd(30, 56), size1 = rnd(10, 24), c = c or {1, .62, .25}, life = rnd(.4, .75),
+            vy = rnd(-90, -50), vx = rnd(-10, 10), add = true})
+    end
+end
+function X.stars(fx, x, y, c, n, r)          -- destellos de luz alrededor de un punto
+    for _ = 1, n or 6 do
+        local an, d = rnd(0, 6.28), rnd(0, r or 60)
+        X.sprite(fx, pick({"star_01", "star_04", "star_06", "star_07", "star_08", "flare_01"}), x + math.cos(an) * d, y + math.sin(an) * d,
+            {size = rnd(18, 42), size1 = 4, c = c or {1, .9, .6}, life = rnd(.4, .8), spin = rnd(-2, 2), vy = rnd(-30, 0), add = true})
+    end
+end
+function X.sparks(fx, x, y, c, n)            -- rayos (aturdir, romper la égida)
+    for _ = 1, n or 3 do
+        X.sprite(fx, pick({"spark_01", "spark_02", "spark_03", "spark_04"}), x + rnd(-30, 30), y + rnd(-30, 30),
+            {size = rnd(60, 100), c = c or {1, .9, .4}, life = rnd(.15, .3), rot = rnd(0, 6.28), add = true, keep = true})
+    end
+end
+function X.aura(fx, x, y, c, r, life)        -- aro de luz que se abre
+    X.sprite(fx, "circle_02", x, y, {size = (r or 80) * .5, size1 = (r or 80) * 2.4, c = c or {1, .85, .45}, life = life or .45, add = true, keep = true})
 end
 
 -- Onda expansiva de ruido a pantalla completa (la aplica main.lua al pintar).
@@ -142,6 +241,16 @@ function X.update(fx, dt)
             p.y = p.y + p.vy * dt
         end
     end
+    for i = #(fx.sprs or {}), 1, -1 do
+        local p = fx.sprs[i]
+        p.t = p.t + dt
+        if p.t >= p.life then table.remove(fx.sprs, i)
+        else
+            p.vx = p.vx * math.max(0, 1 - p.drag * dt)
+            p.vy = p.vy * math.max(0, 1 - p.drag * dt) + p.grav * dt
+            p.x, p.y, p.rot = p.x + p.vx * dt, p.y + p.vy * dt, p.rot + p.spin * dt
+        end
+    end
     for i = #fx.floats, 1, -1 do
         local f = fx.floats[i]
         f.t = f.t + dt
@@ -210,9 +319,28 @@ local function pixelRing(cx, cy, r, th, P)
 end
 X.pixelRing = pixelRing
 
+-- Partículas con imagen de un tipo (add = las de luz o el humo).
+local function drawSprs(fx, add)
+    for _, p in ipairs(fx.sprs or {}) do
+        if p.add == add then
+            local k = p.t / p.life
+            local im = p.img
+            if p.frames then im = p.frames[math.min(#p.frames, math.floor(k * #p.frames) + 1)] end
+            local a = p.a * math.min(1, p.fin > 0 and p.t / p.fin or 1) * (p.frames and 1 or (1 - k))
+            local sz = p.s0 + (p.s1 - p.s0) * k
+            local iw, ih = im:getDimensions()
+            local sc = sz / math.max(iw, ih)
+            T.color(p.c, a)
+            g.draw(im, p.x, p.y, p.rot, sc, sc, iw / 2, ih / 2)
+        end
+    end
+end
+
 function X.draw(fx)
+    drawSprs(fx, false)   -- humo (normal), debajo de todo
     local mode = g.getBlendMode()
     g.setBlendMode("add")
+    drawSprs(fx, true)    -- luz: destellos, fuego, tajos
     for _, p in ipairs(fx.parts) do
         local k = 1 - p.t / p.life
         T.color(p.c, k)

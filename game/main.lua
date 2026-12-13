@@ -145,6 +145,7 @@ function app:go(name, args)
         return
     end
     self.trans = {to=name, args=args, t=0, switched=false}
+    self:play("swoosh")   -- swoosh suave al cambiar de pantalla (los cambios con el sello llevan su propio sonido)
 end
 
 function app:switch(name, args)
@@ -441,7 +442,7 @@ function love.update(dt)
     elseif sn == "newrun" then music = OUT                  -- preparar la expedición (antes sonaba en el mapa)
     elseif sn == "map" or sn == "reward" then music = "run_intro"   -- mapa: la que antes sonaba al preparar la expedición
     elseif sn == "shop" then music = "run_intro"
-    elseif sn == "rest" then music = "run_breakdown"          -- descanso: la versión más tranquila
+    elseif sn == "rest" then music = (A.tracks and A.tracks.hoguera) and "hoguera" or "run_breakdown"   -- hoguera: su propia canción
     elseif sn == "event" then music, muffle = OUT, true
     elseif sn == "cashout" then music, muffle = OUT, true
     elseif sn == "summary" then music = (run and run.result == "lose") and "derrota" or OUT
@@ -522,6 +523,12 @@ function love.update(dt)
     if app.scene and app.scene.update and not RF.blocksScene() then app.scene.update(app, dt) end
     Gd.update(app)
     Cur.maybeAsk(app)   -- primer arranque: Jester pregunta qué mano quieres
+    -- swoosh suave al abrirse una ventana (las charlas de Milo y Tsukiko llevan su propio sonido)
+    if app.modal ~= app.lastModalSeen then
+        local m = app.modal
+        if m and not app.lastModalSeen and not m.milochat and not m.tsukiko then app:play("swoosh", 1.12) end
+        app.lastModalSeen = m
+    end
     pcall(Grab.update, app)   -- menú: pulsado -> cogido (al mantener o arrastrar)
 end
 

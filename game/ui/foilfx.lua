@@ -61,6 +61,8 @@ function FF.reveal(app, fx, style, x, y, w)
     if fx then
         X.burst(fx, x, y, col, 14 + tier * 12, 180 + tier * 50, .7 + tier * .08, 4 + tier * .5)
         X.embers(fx, x - w / 2, y - h / 2, w, h, col, 6 + tier * 6)
+        if X.stars then X.stars(fx, x, y, col, 5 + tier * 3, w * .75) end              -- destellos de luz (art/particulas)
+        if X.aura and tier >= 3 then X.aura(fx, x, y, col, w * .6, .6) end
     end
     if tier >= 2 then
         later(app, .12, function() app:play("ding", 1.25 + tier * .05) end)

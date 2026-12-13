@@ -316,11 +316,11 @@ end
 -- sigue por el mismo segundo pero con otro tono. Entre canciones distintas hay un fundido
 -- cruzado con filtro, y cada canción recuerda por dónde iba.
 A.TRACKS = {"run_verse", "run_breakdown", "run_piano", "run_neuro", "run_intro",
-    "menu", "menu2", "bazar", "derrota", "jefefinal"}
+    "menu", "menu2", "bazar", "derrota", "jefefinal", "hoguera"}
 A.FAMILY = {run_verse="run", run_breakdown="run", run_piano="run", run_neuro="run", run_intro="run"}
 -- volumen relativo de cada pista (los archivos ya están igualados a -14 LUFS)
 A.GAIN = {run_verse=1, run_breakdown=1, run_piano=1, run_neuro=1, run_intro=1,
-    menu=1, menu2=1, bazar=1, derrota=1, jefefinal=1}
+    menu=1, menu2=1, bazar=1, derrota=1, jefefinal=1, hoguera=1}
 local SAME_FADE = .9              -- cambio dentro de la misma canción (como Balatro)
 local FADE_IN, FADE_OUT = 2.2, 1.6
 local MUFFLED = .22               -- filtro para la versión «apagada» (pausa, hoguera...)
@@ -438,7 +438,7 @@ function A.load(tick)
         loadRecorded(name)
         step()
     end
-    for _, extra in ipairs({"burn", "shuffle", "coin"}) do loadRecorded(extra); step() end
+    for _, extra in ipairs({"burn", "shuffle", "coin", "swoosh", "campana"}) do loadRecorded(extra); step() end
     A.tracks = {}
     for _, key in ipairs(A.TRACKS) do
         local path = "music/" .. key .. ".ogg"
@@ -456,8 +456,11 @@ function A.load(tick)
     end
 end
 
+-- volumen relativo de algunos efectos (swoosh: de fondo, que acompañe sin cansar)
+A.SFX_GAIN = {swoosh = .45}
 function A.play(name, volume, pitch)
     local rec = A.files[name]
+    if volume and A.SFX_GAIN[name] then volume = volume * A.SFX_GAIN[name] end
     if rec and volume and volume > 0 then
         local s = rec[love.math.random(#rec)]:clone()
         s:setVolume(volume / 100)

@@ -37,3 +37,13 @@ Sobres
   ding       brillo / campanita
   chord      acorde mágico al revelar algo bueno
   rare       carta rara
+
+Añadidos (dic 2026)
+  swoosh     transiciones: cambiar de pantalla y abrirse una ventana (suave, de fondo). 3 versiones.
+             swoosh.ogg: "Copyright free swoosh" de Dragon Studio (Pixabay 487669)
+             swoosh_2.ogg: "Air swoosh" de Universfield (Pixabay 352049)
+             swoosh_3.ogg: "swoosh47" de kwahmah_02 (Freesound 269332)
+  campana    al terminar tu turno (empieza el del rival): "bell ding 1" de 5ro4 (Freesound 611113)
+Música: music/hoguera.ogg, de timkahn (Freesound 885955).
+Partículas (art/particulas) y patrones (art/patrones): Kenney (kenney.nl), CC0.
+Si algún sonido de Freesound es CC BY, hay que nombrar a su autor en los créditos del juego.

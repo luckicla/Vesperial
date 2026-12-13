@@ -121,6 +121,19 @@ local function box(app, x, y, w, h, a)
     if im then nine(im, x - 14, y - 14, w + 28, h + 28, M.CORNER, a); return end
     T.rrect(x + 5, y + 7, w, h, 6, {0, 0, 0}, .45 * a)
     T.rrect(x, y, w, h, 6, BOX, .96 * a)
+    -- corazones muy suaves de fondo (art/patrones/corazones.png, patrón de Kenney que se repite), bajando despacio
+    local pat = load("art/patrones/corazones.png")
+    if pat then
+        if not M.patQ then pcall(function() pat:setWrap("repeat", "repeat") end); M.patQ = g.newQuad(0, 0, 1, 1, pat:getDimensions()) end
+        local sc = .35
+        local off = motionOn(app) and (app.t * 12) % (pat:getHeight() * sc) or 0
+        M.patQ:setViewport(0, -off / sc, (w - 16) / sc, (h - 16) / sc, pat:getDimensions())
+        local mode = g.getBlendMode()
+        g.setBlendMode("add")
+        T.color({1, .35, .65}, .07 * a)
+        g.draw(pat, M.patQ, x + 8, y + 8, 0, sc, sc)
+        g.setBlendMode(mode)
+    end
     g.setLineWidth(3); T.rrect(x, y, w, h, 6, EDGE, a, "line")
     g.setLineWidth(1); T.rrect(x + 6, y + 6, w - 12, h - 12, 4, {.95, .45, .70}, .55 * a, "line")
     -- espinas en las cuatro esquinas

@@ -621,6 +621,18 @@ end
 -- Criatura Enamorada (frente al Jester): capa rosa que late sobre la carta y corazones pixelados (el icono de la vida) que suben
 -- alrededor. k = 0..1 (fundido de entrada y salida), seed distingue cartas. Con el movimiento apagado: capa fija y 3 corazones quietos.
 local LOVE_PINK, LOVE_HOT = {1, .55, .78}, {1, .32, .62}
+local heartIm
+local function heartImg()
+    if heartIm == nil then
+        heartIm = false
+        local p = "art/particulas/symbol_01.png"
+        if love.filesystem.getInfo(p) then
+            local ok, i = pcall(g.newImage, p, {mipmaps = true})
+            if ok and i then pcall(function() i:setFilter("linear", "linear") end); heartIm = i end
+        end
+    end
+    return heartIm or nil
+end
 function V.enamoredFx(cx, cy, w, h, rot, k, seed, noBadge)
     if (k or 0) <= .01 then return end
     seed = seed or 0
@@ -642,7 +654,14 @@ function V.enamoredFx(cx, cy, w, h, rot, k, seed, noBadge)
         local y = h * .45 - ph * (h * 1.05)
         local a = k * math.min(1, ph * 5) * math.min(1, (1 - ph) * 3)
         local r = (w * .055 + (i % 3) * 1.5) * (t and (1 + .15 * math.sin(t * 6 + i)) or 1)
-        T.icon("heart", math.floor(x + .5), math.floor(y + .5), r, i % 3 == 0 and LOVE_HOT or LOVE_PINK, a)
+        local hi = heartImg()
+        if hi then   -- corazón suave (art/particulas/symbol_01.png, Kenney) en lugar del de píxeles
+            local iw = hi:getWidth()
+            T.color(i % 3 == 0 and LOVE_HOT or LOVE_PINK, a)
+            g.draw(hi, x, y, t and math.sin(t * 3 + i) * .2 or 0, r * 2.6 / iw, r * 2.6 / iw, iw / 2, hi:getHeight() / 2)
+        else
+            T.icon("heart", math.floor(x + .5), math.floor(y + .5), r, i % 3 == 0 and LOVE_HOT or LOVE_PINK, a)
+        end
     end
     -- corazón grande encima de la carta, latiendo
     local br = w * .09 * (1 + .18 * beat)
