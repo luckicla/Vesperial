@@ -357,15 +357,16 @@ function M.open(app, rect)
         local hearts = math.max(0, math.min(M.AMIGOS, mm.amistad))
         T.text(have(app) and "amigos <3" or (hearts .. "/" .. M.AMIGOS .. " <3"), bx + bw - pad - 120, by + 10, "bold", 13, {1, .5, .75}, 120, "right")
         -- texto letra a letra (con el «tic» del tutorial cada dos letras)
+        local full = require("idioma").tr(text)   -- se traduce entera antes de recortarla letra a letra
         local n = math.floor((now - st.tt) * M.CPS)
-        local shown = text
-        local len = utf8 and utf8.len(text) or #text
+        local shown = full
+        local len = utf8 and utf8.len(full) or #full
         local typing = utf8 and n < len
-        if typing then shown = text:sub(1, (utf8.offset(text, n + 1) or (#text + 1)) - 1) end
+        if typing then shown = full:sub(1, (utf8.offset(full, n + 1) or (#full + 1)) - 1) end
         if st.lastN == nil or st.lastTT ~= st.tt then st.lastN, st.lastTT = 0, st.tt end
         if typing and n > st.lastN then
-            local i = utf8.offset(text, n) or n
-            local ch = text:sub(i, i)
+            local i = utf8.offset(full, n) or n
+            local ch = full:sub(i, i)
             if ch ~= " " and n % 2 == 0 then app:play("hover", .8 + (n * 37 % 9) / 18) end
             st.lastN = n
         end

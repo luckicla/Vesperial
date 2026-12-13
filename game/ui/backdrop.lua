@@ -40,6 +40,7 @@ local INK = {
 }
 B.INK = INK
 local inkShader, inkK, inkPal, inkT = nil, 0, nil, math.random() * 50
+local origShader, menuShader = nil, nil   -- fondo.glsl (expedición y batalla) y fondo_menu.glsl (menú)
 local inkCur = {c0={0,0,0}, c1={0,0,0}, c2={0,0,0}, gold={0,0,0}}
 -- ===== El fondo va con la música =====
 -- Cada canción con ritmo (music/<nombre>_ritmo.lua, sacado del audio con tools/ritmo.py) mueve el fondo: bombea con el
@@ -111,7 +112,11 @@ local function grooveStep(app, dt, key)
         local cur0 = groove.pump or 0
         -- sube rápido (25 ms) y baja suave (unos 170 ms)
         groove.pump = cur0 + (target - cur0) * math.min(1, dt * (target > cur0 and 40 or 6))
-        if idx ~= groove.kidx then groove.kidx = idx; if idx > 0 then groove.kicks = groove.kicks + 1 end end
+        if idx ~= groove.kidx then
+            groove.kidx = idx
+            -- cada golpe de bombo: un empujoncito de tono (el fondo cambia un poco con la música)
+            if idx > 0 then groove.kicks = groove.kicks + 1; groove.hueT = groove.hueT + .12 * (R or 1) end
+        end
         -- golpes grandes y cambios de sección: se detectan al pasar por ellos
         local lp = groove.lastPos
         if lp and ((pos > lp and pos - lp < 2) or pos < lp) then
@@ -133,7 +138,11 @@ local function grooveStep(app, dt, key)
     groove.hit = math.max(0, groove.hit - dt * 1.4)
     if not (data and pos) then groove.pump = groove.pump * math.exp(-dt * 8); groove.o = (groove.o or 0) * math.exp(-dt * 4) end
     groove.drift = groove.drift + dt * .04 * groove.R
-    local target = (HUES[(groove.hueT % #HUES) + 1] + .35 * math.sin(groove.drift)) * math.min(1, groove.R * 1.3)
+    -- (hueT puede no ser entero: cada bombo lo empuja un poco; se interpola entre dos tonos de la lista)
+    local hi = math.floor(groove.hueT)
+    local hf = groove.hueT - hi
+    local h1, h2 = HUES[hi % #HUES + 1], HUES[(hi + 1) % #HUES + 1]
+    local target = ((h1 + (h2 - h1) * hf) + .35 * math.sin(groove.drift)) * math.min(1, groove.R * 1.3)
     groove.hue = groove.hue + (target - groove.hue) * math.min(1, dt * (groove.hit > .5 and 2.5 or .6))
 end
 -- Para el menú: bombo (0..1, se va en un cuarto de segundo), número de bombos hasta ahora, golpe grande y cuánto se nota.
@@ -266,7 +275,7 @@ function B.draw(app, mode, dim)
         local gR = groove.R or 0
         local gE, gB, gP = groove.e * gR, groove.b * gR, groove.pump * gR
         -- giro: muy lento para no marear (un pelín más con los graves)
-        spinT = (spinT + dt * m * cur.spin * (1 + .3 * gB) * (1 + 1.2 * cur.order)) % (math.pi * 2 * 64)
+        spinT = (spinT + dt * m * cur.spin * (1 + .3 * gB + 1.5 * gP) * (1 + 1.2 * cur.order)) % (math.pi * 2 * 64)
         -- la tinta avanza más deprisa con cada nota o golpe agudo: se mueve con la música
         local gO = (groove.o or 0) * gR
         local speed = (pal.speed or (.1 + .06 * cur.order)) * (1 + .3 * gE + .8 * gO + .3 * groove.hit)
@@ -278,8 +287,43 @@ function B.draw(app, mode, dim)
         groove.pushX = (groove.pushX or 0) + (math.cos(pa) * .02 * gP - (groove.pushX or 0)) * math.min(1, dt * 6)
         groove.pushY = (groove.pushY or 0) + (math.sin(pa) * .02 * gP - (groove.pushY or 0)) * math.min(1, dt * 6)
         G.push("all"); G.setCanvas(canvas); G.origin(); G.setScissor(); G.clear(0, 0, 0, 1)
-        if inkShader then
-            local hu = groove.hue
+        -- Dos fondos: en la expedición y la batalla, el ORIGINAL (fondo.glsl: pintura que gira y palpita, definida y con
+        -- color), con el giro, el latido y el tono atados a la música; en el menú y sus pantallas, la PRIMERA tinta
+        -- (fondo_menu.glsl). Así al volver de la batalla al menú no cambia la escala de golpe (el «mega zoom»).
+        local RUNK = {combat = true, map = true, reward = true, event = true, newrun = true, rest = true, shop = true,
+            summary = true, cashout = true}
+        if RUNK[key] then
+            if origShader == nil then local ok3, s3 = pcall(G.newShader, "fondo.glsl"); origShader = ok3 and s3 or false end
+        elseif menuShader == nil then
+            local ok4, s4 = pcall(G.newShader, "fondo_menu.glsl"); menuShader = ok4 and s4 or false
+        end
+        local hu = groove.hue
+        local pumpK = motion and gP or 0
+        if RUNK[key] and origShader then
+            local pulseK = math.max(0, 1 - (RT - math.max(pulseAt, groove.pulseAt or -9)) * 1.2)
+            local battle = key == "combat"
+            local op = {uRes = {RW, RH}, uTime = RT, uSpinT = spinT, uFlowT = inkT, uPix = RH / 360,
+                uC0 = lowHpCol(app, key, cur.c0, 0), uC1 = lowHpCol(app, key, hueRot(cur.c1, hu), 1),
+                uC2 = lowHpCol(app, key, hueRot(cur.c2, hu), 2), uGold = cur.gold, uPulseC = {1, .8, .4},
+                uGoldAmt = .6, uContrast = battle and 2.35 or 2.0, uIntensity = .95,
+                uZoom = 1 - (battle and .028 or .035) * pumpK,          -- palpita con el bombo (se acerca un poco)
+                uSigil = 0, uStars = 0, uCenter = .06 + .10 * pumpK, uSwirl = cur.swirl,
+                uPulse = motion and pulseK * .5 or 0, uPulseR = math.min(1.5, (RT - math.max(pulseAt, groove.pulseAt or -9)) * .6),
+                uCrt = .6, uFocus = {.5, .5}}
+            G.setShader(origShader)
+            for k2, v in pairs(op) do pcall(origShader.send, origShader, k2, v) end
+            G.setColor(1, 1, 1, 1)
+            G.rectangle("fill", 0, 0, RW, RH)
+            G.setShader()
+        elseif not RUNK[key] and menuShader then
+            local mp = {uRes = {RW, RH}, uTime = RT, uFlowT = inkT, uStars = 0,
+                uC0 = cur.c0, uC1 = hueRot(cur.c1, hu), uC2 = hueRot(cur.c2, hu), uGold = cur.gold}
+            G.setShader(menuShader)
+            for k2, v in pairs(mp) do pcall(menuShader.send, menuShader, k2, v) end
+            G.setColor(1, 1, 1, 1)
+            G.rectangle("fill", 0, 0, RW, RH)
+            G.setShader()
+        elseif inkShader then
             local pulseK = math.max(0, 1 - (RT - math.max(pulseAt, groove.pulseAt or -9)) * 1.2)
             local ip = {uRes = {RW, RH}, uTime = RT, uFlowT = inkT, uStars = 0,
                 uC0 = lowHpCol(app, key, cur.c0, 0), uC1 = lowHpCol(app, key, hueRot(cur.c1, hu), 1),

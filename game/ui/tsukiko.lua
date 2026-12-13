@@ -337,16 +337,17 @@ function M.start(app)
         g.push(); g.translate(bx + bw / 2, by + bh / 2); g.scale(bsc, bsc); g.translate(-bx - bw / 2, -by - bh / 2)
         box(app, bx, by, bw, bh, k)
         namePlate(bx + 22, by - 18, k)
+        local LT = require("idioma").tr(L.t)   -- traducida entera antes de recortarla
         local n = math.floor((now - st.tt) * 40)
-        local shown = L.t
-        local len = utf8 and utf8.len(L.t) or #L.t
+        local shown = LT
+        local len = utf8 and utf8.len(LT) or #LT
         local typing = utf8 and n < len
-        if typing then shown = L.t:sub(1, (utf8.offset(L.t, n + 1) or (#L.t + 1)) - 1) end
+        if typing then shown = LT:sub(1, (utf8.offset(LT, n + 1) or (#LT + 1)) - 1) end
         -- el mismo «tic» de escribir que Milo y el tutorial, pero más grave (su voz)
         if st.lastN == nil or st.lastTT ~= st.tt then st.lastN, st.lastTT = 0, st.tt end
         if typing and n > st.lastN then
-            local i = utf8.offset(L.t, n) or n
-            if L.t:sub(i, i) ~= " " and n % 2 == 0 then app:play("hover", .55 + (n * 37 % 7) / 28) end
+            local i = utf8.offset(LT, n) or n
+            if LT:sub(i, i) ~= " " and n % 2 == 0 then app:play("hover", .55 + (n * 37 % 7) / 28) end
             st.lastN = n
         end
         -- con relieve: sombra oscura detrás de las letras para que se lea sobre cualquier fondo

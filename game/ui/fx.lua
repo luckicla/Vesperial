@@ -385,6 +385,7 @@ function X.drawBubble(f)
     local a = (k > .82) and (1 - k) / .18 or 1
     local pop = math.min(1, f.t / .18)
     local sc = .6 + .4 * pop + .08 * math.sin(pop * math.pi)
+    if not f.trd then f.text = require("idioma").tr(f.text); f.trd = true end   -- traducida antes de medir y recortar
     local font = T.font(f.font, f.size)
     local maxW = 300
     local nl, lh = T.lines(f.text, f.font, f.size, maxW)

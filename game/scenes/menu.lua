@@ -512,7 +512,14 @@ function S.creditsModal(app)
             VW.dim(app, .8)
             -- dos columnas (las secciones se reparten para que queden igual de altas), centrada en la pantalla
             local SEC, LINE, GAP = 18, 20, 10
-            local function hOf(sec) return SEC + #sec[2] * LINE + GAP end
+            local cw = (900 - 60) / 2
+            -- alto real de cada línea (las largas se parten en dos y antes pisaban la siguiente)
+            local function linesOf(line) local n = T.lines(line, "body", 15, cw - 12); return math.max(1, n or 1) end
+            local function hOf(sec)
+                local n = 0
+                for _, line in ipairs(sec[2]) do n = n + linesOf(line) end
+                return SEC + n * LINE + GAP
+            end
             local total = 0
             for i = 2, #S.CREDITS do total = total + hOf(S.CREDITS[i]) end
             local cols, acc = {{}, {}}, 0
@@ -529,7 +536,6 @@ function S.creditsModal(app)
             T.text("Vesperial", x, y + 22, "display", 40, T.gold, w, "center")
             T.text("Un juego de luckicla", x, y + 74, "ui", 17, T.paper, w, "center")
             T.color(T.gold, .5); g.rectangle("fill", T.W / 2 - 60, y + 106, 120, 2)
-            local cw = (w - 60) / 2
             for ci, c in ipairs(cols) do
                 local cx = x + 30 + (ci - 1) * cw
                 local cy = y + 124
@@ -538,7 +544,7 @@ function S.creditsModal(app)
                     cy = cy + SEC
                     for _, line in ipairs(sec[2]) do
                         T.text(line, cx + 6, cy, "body", 15, T.paper, cw - 12, "center")
-                        cy = cy + LINE
+                        cy = cy + LINE * linesOf(line)
                     end
                     cy = cy + GAP
                 end

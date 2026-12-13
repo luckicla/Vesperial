@@ -29,7 +29,10 @@ vec4 effect(vec4 color, Image tex, vec2 uv, vec2 px){
   vec2 w2 = vec2(fbm(p + 3. * w + vec2(1.7, 9.2) + uT * .03), fbm(p + 3. * w + vec2(8.3, 2.8) - uT * .025));
   float v = fbm(p + 3.5 * w2);
   vec3 col = uTint * (.55 + .6 * v);
-  // (sin brillos: solo el tono de la tinta se aviva un poco con el golpe y el cristal se hace algo más opaco)
+  // relieves: líneas finas donde cambia la veta (como luz a través de cristal ondulado) que resuenan con la música:
+  // se ensanchan y se avivan con cada golpe (sin brillo en el borde de la mesa)
+  float caus = pow(1. - abs(sin(v * 18. + uT * .4 + uPump * 1.2)), mix(10., 6., uPump));
+  col += uGold * caus * (.08 + .14 * uPump);
   col *= 1. + .16 * uPump;
   col += uTint * .35 * uPump * smoothstep(.45, .8, v);
   float a = (.50 + .12 * v + .06 * uPump) * mask;

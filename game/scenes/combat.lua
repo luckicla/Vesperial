@@ -884,6 +884,7 @@ function S.dialogueModal(enemy, line)
     local utf8 = require("utf8")
     local t0 = love.timer.getTime()
     local CPS = 40
+    line = require("idioma").tr(line)   -- traducida antes de recortarla letra a letra
     local full = "«" .. line .. "»"
     local len = utf8 and utf8.len(full) or #full
     local lastN = 0
