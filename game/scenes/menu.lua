@@ -464,7 +464,7 @@ S.CREDITS = {
     {"Diseño, dirección y arte", {"luckicla"}},
     {"Diseño de Milo", {"luckicla (boceto original)"}},
     {"Ilustraciones de las cartas especiales", {"Joana Margareta"}},
-    {"Música", {"Sketchbook · Unknown Lands · Workshop", "Forbidden Luxuries · Reverence", "Hoguera: timkahn (Freesound)"}},
+    {"Música", {"Sketchbook · Unknown Lands · Workshop", "Forbidden Luxuries · Reverence", "Inflate Us (remix) · Bossa: springyspringo", "Hoguera: timkahn (Freesound)"}},
     {"Efectos de sonido", {"Dragon Studio · Universfield (Pixabay)", "kwahmah_02 · 5ro4 (Freesound)"}},
     {"Partículas y patrones", {"Kenney (kenney.nl)"}},
     {"Tipografías (SIL Open Font License)", {"Pixelify Sans · Cardo · Fira Sans · Archivo Black"}},

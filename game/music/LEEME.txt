@@ -22,3 +22,10 @@ Fuera de esa familia (fundido cruzado con filtro; cada una sigue por donde iba):
 
 Para añadir otra versión a la familia de la expedición: mismo nombre con prefijo run_ y
 añadirla en audio.lua (A.TRACKS y A.FAMILY).
+
+Añadidas (dic 2026)
+  batalla.ogg    "Inflate Us (remix)": combates normales a tope, el mapa y el botín algo apagada, y la pantalla de preparar la
+                 expedición muy apagada (es la misma canción: al cambiar de pantalla solo cambia el filtro, sin cortes).
+                 En bucle del segundo 11,15 al 107,17 del original. Su ritmo (music/batalla_ritmo.lua) mueve el fondo.
+  tienda.ogg     "Bossa" de springyspringo: Bazar (amortiguada al abrir sobres), mercader de las expediciones y tienda del
+                 Online. En bucle del segundo 6,18 al 50,83 del original (la canción repite ahí su primera mitad).
