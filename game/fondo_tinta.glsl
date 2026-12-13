@@ -43,45 +43,25 @@ LP vec4 effect(LP vec4 tint, Image tex, LP vec2 st, LP vec2 screen) {
   vec2 p = mix(p0, pw, uOrder);
 
   // --- tinta: doble deformación del dominio ---
-  vec2 q = vec2(fbm(p * 1.5 + vec2(0., -t * .35)), fbm(p * 1.5 + vec2(5.2, 1.3) + vec2(t * .2, -t * .25)));
-  vec2 rr = vec2(fbm(p * 2.1 + 3.2 * q + vec2(1.7, 9.2) + t * .1), fbm(p * 2.1 + 3.2 * q + vec2(8.3, 2.8) - t * .08));
-  float f = fbm(p * 1.7 + 3.4 * rr);
-
-  // --- la forma del primer fondo: pintura en remolino (iteración tipo Balatro) sobre las coordenadas retorcidas ---
-  // uOrder dice cuánto se organiza la masa en esa forma: sube y baja en ciclos (se organiza, se deshace y se vuelve a organizar)
-  vec3 oldCol = vec3(0.);
-  if (uOrder > .01) {
-    vec2 uv = (pw - c) * 15.;
-    float tt = t * 2.;
-    vec2 uv2 = vec2(uv.x + uv.y);
-    for (int i = 0; i < 5; i++) {
-      uv2 += sin(max(uv.x, uv.y)) + uv;
-      uv += .5 * vec2(cos(5.1123314 + .353 * uv2.y + tt * .131121), sin(uv2.x - .113 * tt));
-      uv -= cos(uv.x + uv.y) - sin(uv.x * .711 - uv.y);
-    }
-    float paint = length(uv) * .035;
-    // coloreado del primer fondo (suave y líquido, sin bordes duros)
-    float tt2 = smoothstep(-.15, 1.15, paint * .7 + (f - .5) * .85);
-    oldCol = mix(uC0, uC1, smoothstep(0., .5, tt2));
-    oldCol = mix(oldCol, uC2, smoothstep(.38, .98, tt2) * .9);
-    float wisp = pow(clamp(1. - abs(fbm(uv * .05 + rr) * 2. - 1.) * 1.15, 0., 1.), 4.5);
-    oldCol += (uC1 + uC2 * .7) * wisp * .45 * (.4 + .5 * smoothstep(0., .5, tt2));
-    oldCol *= .74 + .5 * f;
-    float vx = fract(paint * 2.7 + f * .8);
-    oldCol += uGold * (1. - smoothstep(0., .05, abs(vx - .5))) * smoothstep(.45, .75, f) * .25;
-  }
-
-  float body = smoothstep(.46, .66, f);
-  float rim = 1. - smoothstep(0., .022 + .01 * uOrder, abs(f - .56));
-  float fil = pow(clamp(1. - abs(fbm(p * 5.5 + rr * 3.5) * 2. - 1.), 0., 1.), 7.);
-
-  vec3 col = mix(uC0, uC1, smoothstep(.15, .6, f));
-  col = mix(col, uC2, body * .9);
-  col = mix(col, uC0, smoothstep(.72, .9, f) * .55);
-  col += uC2 * fil * .35 * (1. - body);
-  col += uGold * rim * .28;
-  // cuanto más organizada, más se parece al primer fondo
-  if (uOrder > .01) col = mix(col, oldCol, smoothstep(0., 1., uOrder));
+  // Solo tinta. uOrder (sube y baja en ciclos) cambia cómo se organiza la propia tinta: organizada = formas grandes que
+  // se arremolinan en corrientes amplias y lentas (la tinta va por las coordenadas giradas pw); suelta = formas más
+  // pequeñas y revueltas.
+  float org = smoothstep(0., 1., uOrder);
+  vec2 pp = mix(p, pw, org * .8);
+  float sc = mix(1.6, .95, org);
+  vec2 q = vec2(fbm(pp * sc + vec2(0., -t * .35)), fbm(pp * sc + vec2(5.2, 1.3) + vec2(t * .2, -t * .25)));
+  vec2 rr = vec2(fbm(pp * sc * 1.35 + 3.2 * q + vec2(1.7, 9.2) + t * .1), fbm(pp * sc * 1.35 + 3.2 * q + vec2(8.3, 2.8) - t * .08));
+  float f = fbm(pp * sc * 1.1 + mix(3.4, 4.6, org) * rr);
+  float field = f;
+  float tt2 = smoothstep(-.15, 1.15, field);
+  vec3 col = mix(uC0, uC1, smoothstep(0., .5, tt2));
+  col = mix(col, uC2, smoothstep(.38, .98, tt2) * .9);
+  float wisp = pow(clamp(1. - abs(fbm(pp * 2.6 + rr) * 2. - 1.) * 1.15, 0., 1.), 4.5);
+  col += (uC1 + uC2 * .7) * wisp * .45 * (.4 + .5 * smoothstep(0., .5, tt2));
+  col *= .58 + .42 * f;
+  // (vetas doradas muy sutiles y difusas: si son finas parecen el contorno de otra capa)
+  float vx = fract(field * 2.7 + f * .8);
+  col += uGold * (1. - smoothstep(0., .16, abs(vx - .5))) * smoothstep(.55, .8, f) * .05;
 
   // luz central que late con el bombo y los golpes; onda de luz (uPulse)
   float cl = exp(-r * r * 5.);

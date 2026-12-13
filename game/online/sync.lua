@@ -13,6 +13,7 @@
 --   * Los mazos de Vesperal Online (mazo de 17 cartas y baraja elegida, d.online, ver logic/mazo.lua) son propios y NO se
 --     mezclan con los del juego normal: viajan aparte (inventory.online / save_online_decks); el mazo del juego normal sigue
 --     yendo en inventory.decks.mazo / save_inventory. Colección, oro, ajustes, foto y barajas compradas son compartidos.
+local C = require("data.cards")   -- (localOnly, Black solo del juego normal en sobres y al sincronizar)
 local Auth = require("online.auth")
 local Api = require("online.api")
 -- (los textos de online se cargan solo al usarlos: el juego normal no debe cargar sus diccionarios)
@@ -113,9 +114,19 @@ local function setOf(map)
     return out
 end
 
+-- Cartas del mazo que solo existen en este juego (Black solo del juego normal, como Tsukiko y Sketch, y cartas de mods):
+-- el servidor no las conoce y rechazaba el mazo entero, así que al reabrir el juego volvía el mazo viejo de la cuenta.
+-- Se guardan solo en local; al servidor va el resto, y al recibir el mazo de la cuenta se vuelven a poner.
+local function localOnly(id)
+    if type(id) ~= "string" then return false end
+    if id:find(":", 1, true) then return true end
+    local c = C.byId[id]
+    return c == nil or (c.black and c.offlineOnly) or false
+end
+
 local function inventoryPayload(data)
     local mazo = {}
-    for _, id in ipairs(data.mazo or {}) do mazo[#mazo + 1] = id end
+    for _, id in ipairs(data.mazo or {}) do if not localOnly(id) then mazo[#mazo + 1] = id end end
     return {decks = setOf(data.decks), pokerDecks = setOf(data.pokerDecks), mazo = mazo}
 end
 
@@ -308,6 +319,10 @@ local function applyInventory(d, inv)
     if type(dk.mazo) == "table" and #dk.mazo > 0 then
         local mz = {}
         for _, id in ipairs(dk.mazo) do if type(id) == "string" then mz[#mz + 1] = id end end
+        -- las cartas que solo existen aquí (localOnly) no están en la cuenta: se conservan las que ya llevaba el mazo
+        for _, id in ipairs(d.mazo or {}) do
+            if localOnly(id) and #mz < 17 then mz[#mz + 1] = id end
+        end
         d.mazo = mz
     end
 end

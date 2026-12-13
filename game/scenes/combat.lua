@@ -227,6 +227,11 @@ local function jesterSays(side, text, face, lane, id, col)
     id = id or JESTER
     local u, l = blackOnBoard(side, id)
     if not u then return end
+    -- una frase cada vez por personaje: si acaba de hablar, se calla (al enamorar y envenenar a la vez salían dos bocadillos)
+    view.lastSay = view.lastSay or {}
+    local key = id .. "|" .. side
+    if love.timer.getTime() - (view.lastSay[key] or -99) < 2.8 then return end
+    view.lastSay[key] = love.timer.getTime()
     l = lane or l
     if not l then return end
     setFace(u and u.id or id or JESTER, side, face, 3.2)
