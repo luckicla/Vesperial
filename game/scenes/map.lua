@@ -144,6 +144,20 @@ function S.draw(app)
             local over = can and ((app.mx - x) ^ 2 + (app.my - y) ^ 2 < (r + 6) ^ 2)
             local col = colors[n.type]
             local bob, beat = idle(app, n, can, past)
+            -- al ritmo de la música (ui/backdrop.lua, B.beat): cada bombo, un saltito; las casillas se turnan (una sí, otra no)
+            -- para que el mapa «baile», y las que puedes elegir saltan un poco más
+            do
+                local okB, Bk = pcall(require, "ui.backdrop")
+                if okB and Bk.beat and app.data.options.motion ~= false then
+                    local pump, kicks = Bk.beat()
+                    if pump > .01 then
+                        local turn = (((n.col or 0) + (n.row or 0) + kicks) % 2 == 0) and 1 or .45
+                        local amp = (can and 1 or .6) * (past and .4 or 1) * turn
+                        beat = beat * (1 + .08 * pump * amp)
+                        bob = bob - 5 * pump * amp
+                    end
+                end
+            end
             local oldGA = T.gAlpha
             local popped = false
             if revealAll then
