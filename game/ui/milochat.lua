@@ -6,6 +6,7 @@
 --   * Al llegar a AMIGOS, Milo te ofrece su carta (s4_jester, BlackCard) una sola vez. Solo en el juego normal: en Vesperal
 --     Online la colección la lleva el servidor. Una BlackCard que ya tienes no se vuelve a dar ni a tocar en sobres
 --     (scenes/bazaar.lua y el buy_pack del servidor).
+local utf8 = require("utf8")   -- (en LÖVE no viene cargado: sin esto el texto salía de golpe)
 local T = require("ui.theme")
 local VW = require("ui.ventana")
 local g = love.graphics

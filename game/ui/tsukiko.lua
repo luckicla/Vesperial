@@ -13,6 +13,7 @@
 --   * Se recuerda en app.data.tsukiko.intro. Solo offline (en Vesperial Online la colección la lleva el servidor).
 --   M.maybeStart(app)   desde el menú: la lanza si toca
 --   M.start(app)        la lanza ya (Ayuda > «Conocer a Tsukiko», pruebas)
+local utf8 = require("utf8")   -- (en LÖVE no viene cargado: sin esto el texto salía de golpe)
 local T = require("ui.theme")
 local g = love.graphics
 

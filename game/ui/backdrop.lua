@@ -48,7 +48,8 @@ local inkCur = {c0={0,0,0}, c1={0,0,0}, c2={0,0,0}, gold={0,0,0}}
 -- combate y algo menos fuera. Con «movimiento» apagado, nada. B.beat() lo comparte con el menú (botones, nubes, logo).
 -- Todo con el reloj real (love.timer), nunca el del combate: así a x1,5/x2/x3 el fondo no se queda atrás ni se congela.
 local rhythms, groove = {}, {hue = 0, hueT = 0, hit = 0, lastPos = nil, e = 0, b = 0, pump = 0, drift = 0, kicks = 0, track = nil}
-local RHYTHM_OF = {batalla = "batalla", batalla_triste = "batalla", batalla_jefe = "batalla", menu = "menu"}
+local RHYTHM_OF = {batalla = "batalla", batalla_triste = "batalla", batalla_jefe = "batalla", menu = "menu", tienda = "tienda",
+    hoguera = "hoguera"}
 local function rhythmData(name)
     if not name then return nil end
     local r = rhythms[name]

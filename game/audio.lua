@@ -351,6 +351,33 @@ local function tapeNow()
     return 1, 1
 end
 
+-- ===== Transiciones tipo DJ entre canciones distintas =====
+-- Con el pulso de cada canción (music/<nombre>_ritmo.lua: beat y phase), al pasar de una a otra:
+--   * la nueva espera al siguiente pulso de la que suena y arranca justo en un pulso suyo (los golpes caen juntos);
+--   * entra al tempo de la que suena y en unos 4 pulsos las dos se deslizan juntas hasta el tempo de la nueva (la que se va
+--     acelera o frena con ella, así nunca se descuadran); el filtro abre una y cierra la otra.
+-- Si los tempos están muy lejos (más de un 25 %, contando mitad y doble), solo se cuadra el arranque.
+local RHYTHM_FILE = {batalla = "batalla", batalla_triste = "batalla", batalla_jefe = "batalla", menu = "menu", tienda = "tienda",
+    hoguera = "hoguera"}
+local rhythmCache = {}
+local function rhythmOf(name)
+    local f = name and RHYTHM_FILE[name]
+    if not f then return nil end
+    if rhythmCache[f] == nil then
+        rhythmCache[f] = false
+        local ok, chunk = pcall(love.filesystem.load, "music/" .. f .. "_ritmo.lua")
+        if ok and chunk then
+            local ok2, d = pcall(chunk)
+            if ok2 and type(d) == "table" and d.beat and d.beat > 0 then rhythmCache[f] = d end
+        end
+    end
+    return rhythmCache[f] or nil
+end
+-- reloj del audio (no el del juego, que corre a x2/x3 en combate)
+local function now() return love.timer.getTime() end
+-- grupo de pistas que suenan juntas: la familia o la pista sola
+local function groupOf(name) return name and (A.FAMILY[name] or name) or nil end
+
 local function setLP(src, hg)
     if not src.setFilter then return end
     if hg >= .99 then pcall(src.setFilter, src) else pcall(src.setFilter, src, {type="lowpass", volume=1, highgain=math.max(.01, hg)}) end
@@ -378,7 +405,42 @@ function A.update(chosen, volume, dt, muffle)
         mus.fast = sameFam
         if not sameFam then mus.lp[chosen] = math.min(mus.lp[chosen] or .08, .08) end
         mus.cur = chosen
+        mus.dj = nil
+        -- cruce DJ: solo entre canciones distintas que tengan pulso, y si la que suena se oye de verdad
+        local ra, rb = rhythmOf(prevCur), rhythmOf(chosen)
+        local srcA = prevCur and A.tracks[prevCur]
+        local srcB = A.tracks[chosen]
+        if not sameFam and ra and rb and srcA and srcB and srcA:isPlaying() and (mus.k[prevCur] or 0) > .3 then
+            local okA, posA = pcall(srcA.tell, srcA)
+            if okA and posA then
+                local pa = mus.pitch and mus.pitch[groupOf(prevCur)] or 1
+                -- tempo relativo, contando mitad y doble (la bossa de la tienda puede ir «a medias» de la de batalla)
+                local r = (60 / rb.beat) / (60 / ra.beat)
+                local best = r
+                for _, m in ipairs({.5, 2}) do if math.abs(math.log(r * m)) < math.abs(math.log(best)) then best = r * m end end
+                local match = math.abs(math.log(best)) < math.log(1.25)
+                -- siguiente pulso de la que suena (en segundos reales)
+                local into = (posA - (ra.phase or 0)) % ra.beat
+                local wait = (ra.beat - into) / math.max(.5, pa)
+                if wait < .06 then wait = wait + ra.beat / math.max(.5, pa) end
+                -- la nueva: desde donde se quedó, al siguiente pulso suyo
+                local gB = groupOf(chosen)
+                local posB = (mus.famPos and mus.famPos[gB]) or 0
+                if not A.FAMILY[chosen] then local okB, pB = pcall(srcB.tell, srcB); if okB and pB then posB = pB end end
+                local ph = rb.phase or 0
+                posB = ph + math.ceil((posB - ph) / rb.beat - 1e-3) * rb.beat
+                if posB >= srcB:getDuration() - 1 then posB = ph end
+                mus.famPos = mus.famPos or {}
+                mus.famPos[gB] = posB
+                if not A.FAMILY[chosen] then pcall(srcB.pause, srcB); pcall(srcB.seek, srcB, posB) end
+                local dur = math.max(1.6, math.min(3.2, 4 * ra.beat))
+                mus.dj = {from = groupOf(prevCur), to = gB, start = now() + wait, dur = dur,
+                    r = match and best or 1, pa = pa}
+            end
+        end
     end
+    -- en espera del pulso: la nueva aún no suena
+    local djWait = mus.dj and now() < mus.dj.start and mus.dj.to or nil
     -- familias: si alguna versión se oye o va a oírse, todas suenan sincronizadas
     local fams = {}
     for name, tr in pairs(A.tracks) do
@@ -386,6 +448,7 @@ function A.update(chosen, volume, dt, muffle)
         if fam and (name == chosen or (mus.k[name] or 0) > 0) then fams[fam] = true end
     end
     for fam in pairs(fams) do
+      if fam ~= djWait then
         local list = members(fam)
         local master
         for _, n in ipairs(list) do if A.tracks[n]:isPlaying() then master = A.tracks[n]; break end end
@@ -398,19 +461,40 @@ function A.update(chosen, volume, dt, muffle)
                 if d > .04 and d < tr:getDuration() - .5 then pcall(tr.seek, tr, pos) end
             end
         end
+      end
     end
     -- canciones sueltas: la elegida suena, las demás se pausan al apagarse
     local tr = A.tracks[chosen]
-    if not A.FAMILY[chosen] and not tr:isPlaying() then tr:play() end
+    if not A.FAMILY[chosen] and not tr:isPlaying() and djWait ~= chosen then tr:play() end
     -- fundidos: curva de igual potencia + filtro paso bajo
     local inT = mus.fast and SAME_FADE or FADE_IN
     local outT = mus.fast and SAME_FADE or FADE_OUT
+    -- cruce DJ: tono (= tempo) de cada grupo. La nueva empieza al tempo de la vieja (1/r) y llega a 1; la vieja la sigue
+    -- (r veces la nueva), así los pulsos de las dos van juntos todo el rato.
+    mus.pitch = mus.pitch or {}
+    local dj = mus.dj
+    local djPitch = {}
+    if dj then
+        local e = math.max(0, math.min(1, (now() - dj.start) / dj.dur))
+        e = e * e * (3 - 2 * e)
+        local pb = (1 / dj.r) + (1 - 1 / dj.r) * e
+        local pa = pb * dj.r * (dj.pa or 1) ^ (1 - e)
+        if dj.r == 1 then pa = 1 end
+        djPitch[dj.to] = pb
+        djPitch[dj.from] = pa
+        if now() < dj.start then inT = 9e9 else inT = dj.dur * .8 end   -- la nueva sube en el cruce
+        outT = dj.dur
+        if now() > dj.start + dj.dur + .2 then mus.dj = nil; djPitch[dj.from] = nil end
+    end
     mus.famPos = mus.famPos or {}
     local fxPitch, fxVol = tapeNow()
     for name, s in pairs(A.tracks) do
         local on = name == mus.cur
         local k = mus.k[name] or 0
         if on then k = math.min(1, k + dt / inT) else k = math.max(0, k - dt / outT) end
+        if on and djWait == groupOf(name) then k = 0 end
+        -- la que se va sigue entera hasta que entra la nueva en su pulso (luego se cruzan)
+        if not on and djWait and mus.dj and groupOf(name) == mus.dj.from then k = mus.k[name] or 0 end
         mus.k[name] = k
         -- muffle: true = apagada del todo (pausa, eventos); un número = cuánto pasa (abrir sobres: algo amortiguada)
         local target = on and ((type(muffle) == "number" and muffle) or (muffle and MUFFLED) or 1) or .04
@@ -419,7 +503,9 @@ function A.update(chosen, volume, dt, muffle)
         if f < target then f = math.min(target, f + rate) else f = math.max(target, f - rate) end
         mus.lp[name] = f
         s:setVolume(math.sin(k * math.pi / 2) * (volume / 100) * (A.GAIN[name] or 1) * fxVol)
-        if s.setPitch then pcall(s.setPitch, s, fxPitch) end
+        local gp = djPitch[groupOf(name)] or 1
+        mus.pitch[groupOf(name)] = gp
+        if s.setPitch then pcall(s.setPitch, s, fxPitch * gp) end
         setLP(s, f)
     end
     -- pausar lo que ya no se oye (las familias enteras a la vez, recordando el punto)

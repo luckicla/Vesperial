@@ -905,7 +905,18 @@ end
 
 -- Diálogo de un rival de mod: ventana sencilla con su retrato, su nombre y lo que dice.
 function S.dialogueModal(enemy, line)
-    local function close() app.modal = nil end
+    local utf8 = require("utf8")
+    local t0 = love.timer.getTime()
+    local CPS = 40
+    local full = "«" .. line .. "»"
+    local len = utf8 and utf8.len(full) or #full
+    local lastN = 0
+    local function shownN() return math.min(len, math.floor((love.timer.getTime() - t0) * CPS)) end
+    -- primer clic: termina de escribir; segundo: cierra
+    local function close()
+        if shownN() < len then t0 = love.timer.getTime() - len / CPS - 1; return end
+        app.modal = nil
+    end
     return {
         outside = close,
         draw = function()
@@ -921,8 +932,17 @@ function S.dialogueModal(enemy, line)
             V.roundPortrait(x0 + 80, y0 + 90, 40, {.80,.62,.20}, path, enemy.art, 1, enemy.kind == "boss" and "boss" or enemy.kind == "elite" and "elite" or "frame", true)
             T.text(enemy.name, x0 + 150, y0 + 22, "display", 28, T.gold, w - 180)
             T.text(enemy.title or "", x0 + 150, y0 + 58, "ui", 15, T.muted, w - 180)
-            T.text(text, x0 + 150, y0 + 88, "body", 20, T.paper, w - 190)
-            VW.button(app, "dlg_ok", "Continuar", x0 + w - 190, y0 + h - 62, 160, 44, close, {style="gold", size=17})
+            -- letra a letra, con un «tic» cada dos letras (más grave en jefes)
+            local n = shownN()
+            if n > lastN then
+                if math.floor(n / 2) > math.floor(lastN / 2) and n < len then
+                    app:play("hover", (enemy.kind == "boss" and .75 or .95) + math.random() * .12)
+                end
+                lastN = n
+            end
+            local shown = n >= len and text or text:sub(1, (utf8.offset(text, n + 1) or (#text + 1)) - 1)
+            T.text(shown, x0 + 150, y0 + 88, "body", 20, T.paper, w - 190)
+            VW.button(app, "dlg_ok", n >= len and "Continuar" or "Saltar", x0 + w - 190, y0 + h - 62, 160, 44, close, {style="gold", size=17})
         end,
     }
 end

@@ -38,3 +38,8 @@ Añadidas (dic 2026)
                  revienta justo en la explosión de la canción; desde ahí, menu.ogg en bucle (segundos 10,17 a 61,49 del
                  original). Menú, álbum, opciones, estadísticas, ayuda, mods y créditos. Ritmo: menu_ritmo.lua.
   (menu2.ogg y bazar.ogg ya no suenan: quedan de repuesto)
+
+Transiciones entre canciones (audio.lua, cruce DJ): al pasar de una canción a otra (menú, tienda, batalla, hoguera), la nueva
+espera al siguiente pulso de la que suena, arranca en un pulso suyo y al tempo de la otra, y en unos 4 pulsos las dos se
+deslizan juntas hasta el tempo de la nueva. Los pulsos salen de music/<nombre>_ritmo.lua (tools/ritmo.py): menú 112 bpm,
+tienda 114, batalla 130, hoguera 139.

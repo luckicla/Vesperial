@@ -1,4 +1,5 @@
 -- Efectos: partículas, números flotantes, proyectiles, estandartes y temblor.
+local utf8 = require("utf8")   -- (en LÖVE no viene cargado: sin esto el texto salía de golpe)
 local T = require("ui.theme")
 local g = love.graphics
 local X = {}
