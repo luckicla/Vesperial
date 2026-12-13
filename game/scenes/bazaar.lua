@@ -147,7 +147,7 @@ local function rollPack(app, pack, preset)
         local id = pool[love.math.random(#pool)]
         local black = false
         -- sorteo aparte de las BlackCard (1 de cada 400 cartas, solo sobres Rara o mejor)
-        if packRareOrBetter(pack) and love.math.random() < BLACK_ODDS then
+        if packRareOrBetter(pack) and love.math.random() < (pack.blackOdds or BLACK_ODDS) then
             local bp = {}
             for _, c in ipairs(C.list) do
                 -- una BlackCard que ya tienes no te vuelve a tocar
