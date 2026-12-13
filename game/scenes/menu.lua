@@ -464,7 +464,9 @@ S.CREDITS = {
     {"Diseño, dirección y arte", {"luckicla"}},
     {"Diseño de Milo", {"luckicla (boceto original)"}},
     {"Ilustraciones de las cartas especiales", {"Joana Margareta"}},
-    {"Música", {"Sketchbook · Unknown Lands · Workshop", "Forbidden Luxuries · Reverence"}},
+    {"Música", {"Sketchbook · Unknown Lands · Workshop", "Forbidden Luxuries · Reverence", "Hoguera: timkahn (Freesound)"}},
+    {"Efectos de sonido", {"Dragon Studio · Universfield (Pixabay)", "kwahmah_02 · 5ro4 (Freesound)"}},
+    {"Partículas y patrones", {"Kenney (kenney.nl)"}},
     {"Tipografías (SIL Open Font License)", {"Pixelify Sans · Cardo · Fira Sans · Archivo Black"}},
     {"Motor", {"LÖVE 11.5"}},
 }
@@ -473,8 +475,12 @@ function S.creditsModal(app)
         outside = function() app.modal = nil end,
         draw = function()
             VW.dim(app, .8)
-            local w, h = 560, 562   -- cabe la sección de ilustraciones sin tapar el botón
-            local x, y = T.W / 2 - w / 2, 100
+            -- alto según lo que haya en los créditos (título 18, cada línea 20, 8 entre secciones), centrada en la pantalla
+            local SEC, LINE, GAP = 18, 20, 8
+            local body = 0
+            for i = 2, #S.CREDITS do body = body + SEC + #S.CREDITS[i][2] * LINE + GAP end
+            local w, h = 560, 124 + body + 76
+            local x, y = T.W / 2 - w / 2, math.max(16, (T.H - h) / 2)
             VW.begin(app, x, y, w, h)
             T.text("Vesperial", x, y + 22, "display", 40, T.gold, w, "center")
             T.text("Un juego de luckicla", x, y + 74, "ui", 17, T.paper, w, "center")
@@ -483,12 +489,12 @@ function S.creditsModal(app)
             for i = 2, #S.CREDITS do
                 local sec = S.CREDITS[i]
                 T.text(sec[1], x, cy, "ui", 13, T.muted, w, "center")
-                cy = cy + 20
+                cy = cy + SEC
                 for _, line in ipairs(sec[2]) do
-                    T.text(line, x + 20, cy, "body", 17, T.paper, w - 40, "center")
-                    cy = cy + 22
+                    T.text(line, x + 20, cy, "body", 16, T.paper, w - 40, "center")
+                    cy = cy + LINE
                 end
-                cy = cy + 12
+                cy = cy + GAP
             end
             VW.button(app, "cr_back", "Volver", T.W / 2 - 100, y + h - 64, 200, 46, function() app.modal = nil end, {style="ghost"})
             VW.finish(app)
