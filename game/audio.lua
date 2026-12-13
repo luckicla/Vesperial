@@ -606,7 +606,7 @@ function A.load(tick)
         loadRecorded(name)
         step()
     end
-    for _, extra in ipairs({"burn", "shuffle", "swoosh", "campana", "coin", "milo_seducir", "milo_risita", "milo_quejido", "tsukiko_risa_dulce", "tsukiko_susurro", "tsukiko_veneno", "reliquia_activar", "muerte_subita", "mejorar_carta", "mano_carta_alta", "mano_pareja", "mano_doble_pareja", "mano_trio", "mano_escalera", "mano_color", "mano_full", "mano_poker", "mano_escalera_color", "mano_escalera_real", "aplauso"}) do loadRecorded(extra); step() end
+    for _, extra in ipairs({"burn", "shuffle", "swoosh", "campana", "coin", "milo_seducir", "milo_risita", "milo_quejido", "tsukiko_risa_dulce", "tsukiko_susurro", "tsukiko_veneno", "reliquia_activar", "muerte_subita", "mejorar_carta", "mano_carta_alta", "mano_pareja", "mano_doble_pareja", "mano_trio", "mano_escalera", "mano_color", "mano_full", "mano_poker", "mano_escalera_color", "mano_escalera_real", "aplauso", "hechizo", "cadenas", "metal", "rugido", "libro"}) do loadRecorded(extra); step() end
     A.tracks = {}
     for _, key in ipairs(A.TRACKS) do
         local path = "music/" .. key .. ".ogg"

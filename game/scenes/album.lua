@@ -22,6 +22,7 @@ local function offGray(app, id) return app.offlineGray ~= nil and app.offlineGra
 local function offTouch(app, id) return app.offlineTouch ~= nil and app.offlineTouch(id) or false end
 
 function S.enter(app, args)
+    app:play("libro")   -- abrir el álbum: pasar páginas
     S.suit = S.suit or 1
     S.sel = nil
     S.vs = {y=0, target=0}

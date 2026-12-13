@@ -50,3 +50,8 @@ Si algún sonido de Freesound es CC BY, hay que nombrar a su autor en los crédi
 
 aplauso.ogg   aplauso del público (lo pasó Armen): jugadones en combate (golpe de 10 o más, racha de 15 de daño o 5 golpes en un
               turno, póker o escaleras de color tuyas; una vez por turno) y premios locos (foil épico o legendario, Black).
+
+hit*.ogg, bighit*.ogg  golpes de CGEffex, «Punch, slap, n' kick.wav» (freesound.org/people/CGEffex/sounds/98341, CC BY 3.0),
+              recortados y nivelados: 8 variantes del golpe normal y 4 del fuerte (los más graves, con más bajos).
+hechizo*, cadenas*, metal*, rugido*, libro*, coin_2..5  del paquete «80 CC0 RPG SFX» (CC0): lanzar hechizos, aturdir,
+              golpe que rebota en la Protección, rugido al empezar contra un jefe, abrir el álbum y monedas.

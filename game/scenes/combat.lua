@@ -380,6 +380,7 @@ local function onEvent(kind, d)
         end
         app:play("place")
         app:play("draw", .9)   -- y el sonido de repartir una carta
+        if C.byId[inst.id] and C.byId[inst.id].type == "spell" then app:play("hechizo", .95 + love.math.random() * .15) end
     elseif kind == "summon" then
         local u = d.unit
         local x, y = LANE_X[d.lane], ROW_Y[d.side]
@@ -543,6 +544,7 @@ local function onEvent(kind, d)
     elseif kind == "stun" then
         X.float(fx, LANE_X[d.lane], ROW_Y[d.side] - 20, "Aturdida", {1,.82,.2}, 22, {font="ui"})
         X.sparks(fx, LANE_X[d.lane], ROW_Y[d.side], {1, .85, .3}, 4)
+        app:play("cadenas")
     elseif kind == "stun_end" then
         X.float(fx, LANE_X[d.lane], ROW_Y[d.side] - 20, "Se recupera", T.muted, 18, {font="ui"})
     elseif kind == "aegis" then
@@ -552,6 +554,7 @@ local function onEvent(kind, d)
         X.anim(fx, "fogonazo", LANE_X[d.lane], ROW_Y[d.side], {size = 140, life = .3, add = true})
         X.sparks(fx, LANE_X[d.lane], ROW_Y[d.side], T.gold, 3)
         app:play("shield")
+        app:play("metal", 1.05)   -- el golpe rebota en la Protección
     elseif kind == "bolt" then
         local x1, y1 = posOf(d.from)
         if d.from.hand == "p" and view.showcase then x1, y1 = 577, 300 end
@@ -999,6 +1002,8 @@ function S.enter(a, args)
     end
     -- Mano inicial: se roba del mazo carta a carta (boca abajo, vuelan a la mano y se dan la vuelta)
     S.dealOpening()
+    -- jefe: rugido al empezar el combate (no al retomarlo)
+    if run.fightKind == "boss" and (f.round or 1) <= 1 and not f.roared then f.roared = true; app:play("rugido", .9) end
     for _, side in ipairs({"p", "e"}) do
         for l = 1, F.LANES do
             local u = f[side].lanes[l]

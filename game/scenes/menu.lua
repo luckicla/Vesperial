@@ -499,7 +499,7 @@ S.CREDITS = {
     {"Arte adicional", {"ChatGPT (OpenAI), sobre los diseños de luckicla:", "Tsukiko, Milo sentado, Sketch detective y capas de paralaje"}},
     {"Música", {"Menú: Rhythm Factory (mix 4)", "Batalla: Inflate Us (remix)", "Tienda: Bossa, de springyspringo", "Hoguera: timkahn (Freesound)",
         "Sketchbook · Unknown Lands · Workshop", "Forbidden Luxuries · Reverence"}},
-    {"Efectos de sonido", {"Dragon Studio · Universfield (Pixabay)", "kwahmah_02 · 5ro4 (Freesound)", "Efectos originales creados con ChatGPT"}},
+    {"Efectos de sonido", {"Dragon Studio · Universfield (Pixabay)", "kwahmah_02 · 5ro4 (Freesound)", "Golpes: CGEffex, «Punch, slap, n' kick» (Freesound, CC BY 3.0)", "80 CC0 RPG SFX (OpenGameArt, CC0)", "Efectos originales creados con ChatGPT"}},
     {"Partículas y patrones", {"Kenney (kenney.nl)"}},
     {"Tipografías (SIL Open Font License)", {"Pixelify Sans · Cardo · Fira Sans", "Archivo Black · Comic Relief"}},
     {"Motor", {"LÖVE 11.5"}},

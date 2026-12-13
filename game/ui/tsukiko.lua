@@ -113,12 +113,13 @@ local function nine(im, x, y, w, h, c, a)
         g.draw(im, q[n], dx[i], dy[j], 0, dw[i] / sw[i], dh[j] / sh[j])
     end end
 end
-M.BOX_IMG, M.BTN_IMG, M.CORNER = "art/ui/tsukiko/caja_dialogo.png", "art/ui/tsukiko/boton_respuesta.png", 96
+-- (las imágenes de caja y botón de ChatGPT eran de poca resolución y se veían estiradas: se dibujan por código)
+M.BOX_IMG, M.BTN_IMG, M.CORNER = nil, nil, 96
 
 -- Cuadro de diálogo de Tsukiko: con art/ui/tsukiko/caja_dialogo.png si existe (en 9 trozos); si no, dibujado: granate, borde
 -- morado doble, espinas en las esquinas y candado de corazón arriba.
 local function box(app, x, y, w, h, a)
-    local im = load(M.BOX_IMG)
+    local im = M.BOX_IMG and load(M.BOX_IMG)
     if im then nine(im, x - 14, y - 14, w + 28, h + 28, M.CORNER, a); return end
     T.rrect(x + 5, y + 7, w, h, 6, {0, 0, 0}, .45 * a)
     T.rrect(x, y, w, h, 6, BOX, .96 * a)
@@ -137,17 +138,6 @@ local function box(app, x, y, w, h, a)
     end
     g.setLineWidth(3); T.rrect(x, y, w, h, 6, EDGE, a, "line")
     g.setLineWidth(1); T.rrect(x + 6, y + 6, w - 12, h - 12, 4, {.95, .45, .70}, .55 * a, "line")
-    -- espinas en las cuatro esquinas
-    T.color(EDGE, a)
-    for _, c in ipairs({{x, y, 1, 1}, {x + w, y, -1, 1}, {x, y + h, 1, -1}, {x + w, y + h, -1, -1}}) do
-        local cx, cy, sx, sy = c[1], c[2], c[3], c[4]
-        for i = 0, 2 do
-            local ox = sx * (10 + i * 12)
-            g.polygon("fill", cx + ox - sx * 4, cy, cx + ox + sx * 4, cy, cx + ox, cy - sy * 9)
-            local oy = sy * (10 + i * 12)
-            g.polygon("fill", cx, cy + oy - sy * 4, cx, cy + oy + sy * 4, cx - sx * 9, cy + oy)
-        end
-    end
     -- candado de corazón en el centro de arriba (latiendo)
     local beat = motionOn(app) and (1 + .12 * math.max(0, math.sin(app.t * 5)) ^ 4) or 1
     local hx, hy = x + w / 2, y
@@ -159,7 +149,7 @@ end
 -- Botón de respuesta de Tsukiko (art/ui/tsukiko/boton_respuesta.png en 9 trozos, o dibujado), con hover que late.
 local function answer(app, id, label, x, y, w, h, a, fn)
     local over = T.inside(x, y, w, h, app.mx or -1, app.my or -1)
-    local im = load(M.BTN_IMG)
+    local im = M.BTN_IMG and load(M.BTN_IMG)
     local grow = over and 3 or 0
     if im then nine(im, x - grow, y - grow, w + 2 * grow, h + 2 * grow, 40, a)
     else
@@ -227,9 +217,10 @@ function M.start(app)
         if kin < 1 then im = frameAt("entra", now, kin)
         elseif st.leave then im = frameAt("sale", now, kout) or frameAt("despide", now - st.leave)
         elseif st.gift then im = frameAt("carta", now, math.min(1, (now - st.gift) / .8)) end
-        if not im and typing0 and motion then im = frameAt(L.anim .. "_habla", now - st.tt) or frameAt("habla", now - st.tt) end
+        -- (sin animación de boca al hablar: quedaba rara; mientras escribe se queda con su expresión y respira)
+        if typing0 then im = nil end
         if not im and motion and (now * 1.3) % 4 < .2 then im = frameAt("parpadea", now, ((now * 1.3) % 4) / .2) end
-        if not im then im = (motion and frameAt(L.anim or "respira", now - st.tt)) or (motion and frameAt("respira", now)) or nil end
+        if not im and not typing0 then im = (motion and frameAt(L.anim or "respira", now - st.tt)) or (motion and frameAt("respira", now)) or nil end
         im = im or portrait(face)
         local px, py = T.X1 - 40 + (1 - k) * 420, T.Y1 + 10
         local breath = motion and (1 + .012 * math.sin(now * 2)) or 1
@@ -279,11 +270,12 @@ function M.start(app)
             return
         end
         -- cuadro de diálogo (a la izquierda del retrato) con su letra
-        local bw, pad = 520, 24
-        local nl, lh = T.lines(L.t, "serifR", 19, bw - 2 * pad)
-        local bh = 2 * pad + 28 + nl * lh
-        local bx = math.max(T.X0 + 20, px - 300 - bw) - (1 - k) * 60
-        local by = T.Y1 - bh - 40
+        local bw, pad = 600, 26
+        local nl, lh = T.lines(L.t, "serifR", 20, bw - 2 * pad)
+        local bh = pad + 30 + nl * lh + 34 + pad * .5        -- nombre + texto + fila de «clic para seguir»
+        local bx = math.min(T.X0 + 70, px - 360 - bw) - (1 - k) * 60
+        bx = math.max(T.X0 + 20, bx)
+        local by = T.Y1 - bh - 44
         -- cada frase nueva: la caja da un saltito (y entra desde abajo la primera vez)
         local popK = smooth((now - st.tt) / .22)
         local bsc = 1 + .035 * math.sin(popK * math.pi)
@@ -292,7 +284,7 @@ function M.start(app)
         -- piquito hacia ella
         T.color(BOX, .96 * k)
         g.polygon("fill", bx + bw - 2, by + bh * .55 - 12, bx + bw + 26, by + bh * .55 + 4, bx + bw - 2, by + bh * .55 + 12)
-        T.text("Tsukiko", bx + pad, by + pad - 6, "serif", 20, M.COL, 300, "left", k)
+        T.text("Tsukiko", bx + pad, by + pad - 8, "serif", 22, M.COL, 300, "left", k)
         local n = math.floor((now - st.tt) * 40)
         local shown = L.t
         local len = utf8 and utf8.len(L.t) or #L.t
@@ -305,12 +297,12 @@ function M.start(app)
             if L.t:sub(i, i) ~= " " and n % 2 == 0 then app:play("hover", .55 + (n * 37 % 7) / 28) end
             st.lastN = n
         end
-        T.text(shown, bx + pad, by + pad + 22, "serifR", 19, INK, bw - 2 * pad, "left", k)
+        T.text(shown, bx + pad, by + pad + 26, "serifR", 20, INK, bw - 2 * pad, "left", k)
         g.pop()
         local choosing = L.o and not st.reply and not typing and kin >= 1
         if choosing then
             -- respuestas: botones encima del cuadro, entrando uno detrás de otro
-            local bh2, gap = 40, 8
+            local bh2, gap = 44, 10
             local oy = by - (#L.o * (bh2 + gap)) - 10
             for i, o in ipairs(L.o) do
                 local e = smooth((now - st.tt - (utf8 and utf8.len(L.t) or #L.t) / 40 - i * .08) / .25)
@@ -322,7 +314,7 @@ function M.start(app)
             end
         end
         if not typing and kin >= 1 and not choosing then
-            T.text("clic para seguir", bx + bw - 190, by + bh - 26, "serifR", 14, {.85, .6, .9}, 170, "right", (.6 + .4 * math.sin(now * 5)) * k)
+            T.text("clic para seguir", bx + bw - 200, by + bh - 30, "serifR", 15, {.85, .6, .9}, 176, "right", (.6 + .4 * math.sin(now * 5)) * k)
         end
         if kin >= 1 and not st.leave and not choosing then T.hit(app, T.X0, T.Y0, T.X1 - T.X0, T.Y1 - T.Y0, advance, "tsu_next") end
     end
