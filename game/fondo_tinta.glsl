@@ -36,8 +36,9 @@ LP vec4 effect(LP vec4 tint, Image tex, LP vec2 st, LP vec2 screen) {
   // --- orden: el espacio se retuerce en remolino alrededor del centro (como el fondo antiguo) ---
   vec2 d0 = p0 - c;
   float r = length(d0);
-  // (torsión suave: con la de antes el centro parecía un ojo de pez)
-  float ang = atan(d0.y, d0.x) + uSpin + uSwirl * (.55 * r + .45 * exp(-2.4 * r));
+  // sin torsión hacia el centro (parecía un ojo de pez gigante): el conjunto solo gira despacio, entero, con una
+  // ondulación muy leve
+  float ang = atan(d0.y, d0.x) + uSpin + uSwirl * (.28 * r + .22 * exp(-2.4 * r));   // un poco de remolino, sin ojo de pez
   vec2 pw = c + r * vec2(cos(ang), sin(ang));
   vec2 p = mix(p0, pw, uOrder);
 
@@ -48,6 +49,7 @@ LP vec4 effect(LP vec4 tint, Image tex, LP vec2 st, LP vec2 screen) {
 
   // --- la forma del primer fondo: pintura en remolino (iteración tipo Balatro) sobre las coordenadas retorcidas ---
   // uOrder dice cuánto se organiza la masa en esa forma: sube y baja en ciclos (se organiza, se deshace y se vuelve a organizar)
+  vec3 oldCol = vec3(0.);
   if (uOrder > .01) {
     vec2 uv = (pw - c) * 15.;
     float tt = t * 2.;
@@ -58,8 +60,15 @@ LP vec4 effect(LP vec4 tint, Image tex, LP vec2 st, LP vec2 screen) {
       uv -= cos(uv.x + uv.y) - sin(uv.x * .711 - uv.y);
     }
     float paint = length(uv) * .035;
-    float pf = smoothstep(-.15, 1.15, paint * .9 + (f - .5) * .85);
-    f = mix(f, .12 + pf * .8, uOrder * .9);
+    // coloreado del primer fondo (suave y líquido, sin bordes duros)
+    float tt2 = smoothstep(-.15, 1.15, paint * .7 + (f - .5) * .85);
+    oldCol = mix(uC0, uC1, smoothstep(0., .5, tt2));
+    oldCol = mix(oldCol, uC2, smoothstep(.38, .98, tt2) * .9);
+    float wisp = pow(clamp(1. - abs(fbm(uv * .05 + rr) * 2. - 1.) * 1.15, 0., 1.), 4.5);
+    oldCol += (uC1 + uC2 * .7) * wisp * .45 * (.4 + .5 * smoothstep(0., .5, tt2));
+    oldCol *= .74 + .5 * f;
+    float vx = fract(paint * 2.7 + f * .8);
+    oldCol += uGold * (1. - smoothstep(0., .05, abs(vx - .5))) * smoothstep(.45, .75, f) * .25;
   }
 
   float body = smoothstep(.46, .66, f);
@@ -71,6 +80,8 @@ LP vec4 effect(LP vec4 tint, Image tex, LP vec2 st, LP vec2 screen) {
   col = mix(col, uC0, smoothstep(.72, .9, f) * .55);
   col += uC2 * fil * .35 * (1. - body);
   col += uGold * rim * .28;
+  // cuanto más organizada, más se parece al primer fondo
+  if (uOrder > .01) col = mix(col, oldCol, smoothstep(0., 1., uOrder));
 
   // luz central que late con el bombo y los golpes; onda de luz (uPulse)
   float cl = exp(-r * r * 5.);

@@ -136,6 +136,15 @@ local function combatTips(app, f, view, practice, busy)
             focus = function() return R.table end, tap = "swallow", at = "top", side = "right"}) then return end
     end
     if busy or f.active ~= "p" or view.reacting then return end
+    -- veneno: la primera vez que hay una criatura Envenenada en la mesa (Tsukiko), con la mesa resaltada como los demás
+    do
+        local poisoned = false
+        for _, side in ipairs({"p", "e"}) do
+            for _, u in pairs(f[side] and f[side].lanes or {}) do if u and u.poison then poisoned = true end end
+        end
+        if poisoned and Gd.tip(app, "veneno2", {text = "Envenenada: pierde 1 de vida al empezar cada turno de su dueño hasta morir. No se cura, ni aunque deje de estar Enamorada.",
+            focus = function() return R.table end, tap = "swallow", at = "top", side = "right"}) then return end
+    end
     local function hand(typ)
         return function(c) return c.type == typ end
     end

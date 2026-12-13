@@ -255,6 +255,16 @@ local function applyCollection(d, rows)
         end
     end
     d.collection = d.collection or {}; d.foils = d.foils or {}; d.fullarts = d.fullarts or {}
+    -- Black que solo existen en el juego normal (Tsukiko, Sketch): el servidor no las conoce, así que se conservan las
+    -- locales (antes se borraban al abrir el juego con la sesión iniciada)
+    for _, c in ipairs(C.list) do
+        if c.black and c.offlineOnly then
+            local n = num(d.collection[c.id]) or 0
+            if n > (col[c.id] or 0) then col[c.id] = math.floor(n) end
+            local nf = num(d.foils[c.id]) or 0
+            if nf > (foils[c.id] or 0) then foils[c.id] = math.floor(nf) end
+        end
+    end
     replaceMap(d.collection, col); replaceMap(d.foils, foils); replaceMap(d.fullarts, fulls)
 end
 
@@ -619,6 +629,28 @@ function Sync.cardsFromServer(pack, data)
         end
     end
     if goldAbs then d.oro = math.max(0, math.floor(goldAbs)) end
+    -- Black solo del juego normal (Sketch, Tsukiko): el servidor no las sortea, así que se tiran aquí con la misma
+    -- probabilidad que en el Bazar sin sesión, y si toca se añade como carta extra del sobre (se guarda en local)
+    pcall(function()
+        if app and app.mode == "online" then return end
+        local rare = (pack.guarantee or 0) >= 2 or (pack.odds ~= nil and (pack.odds[1] or 0) == 0)
+        if not rare then return end
+        local odds = pack.blackOdds or (1 / 400)
+        local hit = false
+        for _ = 1, (pack.count or #list) do if love.math.random() < odds then hit = true; break end end
+        if not hit then return end
+        local pool = {}
+        for _, c in ipairs(C.list) do
+            if c.black and c.offlineOnly and (d.collection[c.id] or 0) == 0
+                and (not pack.types or pack.types[c.type]) and (pack.set == c.set) and (not pack.onlySuit or c.suit == pack.onlySuit) then
+                pool[#pool + 1] = c.id
+            end
+        end
+        if #pool == 0 then return end
+        local id = pool[love.math.random(#pool)]
+        d.collection[id] = (d.collection[id] or 0) + 1
+        cards[#cards + 1] = {id = id, new = true, gold = 0, flipped = false, foil = false, full = false, black = true}
+    end)
     local function weight(c) return C.byId[c.id].rarity * 10 + (c.full and 2 or 0) + (c.foil and 1 + FStyles.rankOf(c.foilStyle) * .1 or 0) end
     table.sort(cards, function(a, b) return weight(a) < weight(b) end)
     return cards

@@ -191,14 +191,14 @@ end
 -- Paleta de tinta y cuánto se «organiza» (0 = tinta suelta, 1 = remolino de combate) de cada pantalla.
 -- La masa se organiza, se deshace y se vuelve a organizar en ciclos lentos (B.orderNow): cuánto oscila en cada sitio
 -- (en combate pasa más tiempo organizada; en el menú casi siempre suelta, «vibing», con algún momento en que se junta)
-local ORDER_SWING = {combat = .25, map = .35}
+local ORDER_SWING = {combat = .15, map = .25}
 function B.orderNow(key, base, rt, e)
     local amp = ORDER_SWING[key] or .4
     local cyc = .5 + .5 * math.sin(rt * .21 + math.sin(rt * .067) * 2.2)    -- unos 30 s por ciclo, irregular
     local o = base * (1 - amp) + amp * cyc + .08 * (e or 0)               -- la música la aprieta un pelín
     return math.max(0, math.min(1, o))
 end
-local ORDER = {combat = .85, menu = .15, map = .55, reward = .55, event = .35, newrun = .2, rest = .3, shop = .35, summary = .4, cashout = .4, opening = .6}
+local ORDER = {combat = .85, menu = .15, map = .45, reward = .55, event = .35, newrun = .2, rest = .3, shop = .35, summary = .4, cashout = .4, opening = .6}
 local function inkPalette(app, key)
     if app.defeatAt then return TB.derrota end
     return INK[key] or TB[sceneMap[key] or "hub"]
@@ -258,6 +258,8 @@ function B.draw(app, mode, dim)
         -- la tinta avanza más deprisa con cada nota o golpe agudo: se mueve con la música
         local gO = (groove.o or 0) * gR
         local speed = (pal.speed or (.1 + .06 * cur.order)) * (1 + .5 * gE + 2.2 * gO + .6 * groove.hit)
+        -- en batalla, mucho más quieto: movimientos pequeños y lentos (la música lo mueve poco)
+        if key == "combat" then speed = (pal.speed or .1) * .4 * (1 + .25 * gE + .6 * gO) end
         inkT = inkT + dt * speed * m
         -- y se empuja un poco hacia un lado que va cambiando con cada golpe de bombo
         local pa = groove.kicks * 2.39996
@@ -269,7 +271,7 @@ function B.draw(app, mode, dim)
             local pulseK = math.max(0, 1 - (RT - math.max(pulseAt, groove.pulseAt or -9)) * 1.2)
             local ip = {uRes = {RW, RH}, uTime = RT, uFlowT = inkT, uStars = 0,
                 uC0 = cur.c0, uC1 = hueRot(cur.c1, hu), uC2 = hueRot(cur.c2, hu), uGold = cur.gold,
-                uOrder = B.orderNow(key, cur.order, RT, gE), uSpin = spinT, uPump = motion and gP or 0, uHit = groove.hit * gR * .5, uSwirl = cur.swirl,
+                uOrder = B.orderNow(key, cur.order, RT, gE), uSpin = spinT, uPump = motion and (key == "combat" and gP * .45 or gP) or 0, uHit = groove.hit * gR * .5, uSwirl = cur.swirl,
                 uPush = {groove.pushX or 0, groove.pushY or 0},
                 uPulse = motion and pulseK or 0, uPulseR = math.min(1.5, (RT - math.max(pulseAt, groove.pulseAt or -9)) * .6)}
             G.setShader(inkShader)

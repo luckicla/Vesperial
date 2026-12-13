@@ -2764,6 +2764,9 @@ local function blackUpdate(id, s, o, x, y, w, key)
     local bimg = (not s.fig) and ((wantBody == "brazos" and s.brazos) or s.cuerpo) or nil   -- con figuras completas no hay cuerpo aparte
     if bimg ~= st.bodyImg then st.prevBody, st.bodyImg, st.fadeB = st.bodyImg, bimg, t end
     st.fk = motion and smoothstep((t - (st.fadeF or -9)) / .26) or 1
+    -- figuras completas (una imagen entera por expresión, como Tsukiko): cambio directo. Fundir dos dibujos distintos
+    -- dejaba ver dos caras a la vez (dos o tres cejas)
+    if s.fig then st.fk = 1 end
     st.bk = motion and smoothstep((t - (st.fadeB or -9)) / .3) or 1
     -- pupilas: visibles con la cara mona (se funden), siguen el objetivo con suavizado y pequeños sacádicos
     st.monaK = st.monaK + ((want == "mona" and 1 or 0) - st.monaK) * math.min(1, dt * 9)
