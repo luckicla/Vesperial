@@ -2529,6 +2529,7 @@ local function clocked(name, isUpdate)
         local ct = view.clk
         app.t, app.dt = ct, view.cdt or rdt
         local pt, sdt = app.pulseTime, app.sudden and app.sudden.t
+        local sh0, da0, no0 = app.shock, app.defeatAt, app.notice
         -- (LuaJIT de LÖVE no tiene table.pack ni table.unpack: se usa unpack y select)
         local up = table.unpack or unpack
         local nargs = select("#", ...)
@@ -2537,6 +2538,11 @@ local function clocked(name, isUpdate)
         app.t, app.dt = rt, rdt
         if app.pulseTime ~= pt and app.pulseTime == ct then app.pulseTime = rt end
         if app.sudden and app.sudden.t ~= sdt and app.sudden.t == ct then app.sudden.t = rt end
+        -- onda de victoria/derrota, fondo rojo de derrota y avisos: los pinta main.lua con el reloj real. Si se quedaran con la
+        -- hora del reloj de batalla (adelantado a x1.5/x2/x3), saltarían minutos después en mitad de la run.
+        if app.shock and app.shock ~= sh0 and app.shock.t0 == ct then app.shock.t0 = rt end
+        if app.defeatAt and app.defeatAt ~= da0 and app.defeatAt == ct then app.defeatAt = rt end
+        if app.notice and app.notice ~= no0 and app.notice.t == ct then app.notice.t = rt end
         if not res[1] then error(res[2], 0) end
         return up(res, 2, res.n)
     end
