@@ -241,7 +241,7 @@ local function bootAll(tick)
     S.stats(app.data)   -- estadísticas del perfil (valores por defecto en perfiles viejos)
     -- reset del oro a 225, una sola vez por perfil (con sesión, el oro lo vuelve a poner el servidor, que ya lo tiene a 225)
     if require("ui.oro").reset225(app.data) then pcall(S.write, app.data) end
-    app.data.options.language = app.data.options.language or "en"
+    app.data.options.language = require("idioma").resolve(app.data.options)   -- el del sistema hasta que lo elijan en Opciones
     app.data.options.master = app.data.options.master or 100
     require("idioma").set(app.data.options.language)
     tick(.05)

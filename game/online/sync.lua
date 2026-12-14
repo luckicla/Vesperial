@@ -355,7 +355,7 @@ local function applySettings(d, st)
             d.options[k] = v
         end
     end
-    pcall(function() require("idioma").set(d.options.language or "en") end)
+    pcall(function() local Lg = require("idioma"); d.options.language = Lg.resolve(d.options); Lg.set(d.options.language) end)
 end
 
 -- (la foto: online/avatar_sync.lua decide si sube la del juego o baja la online)

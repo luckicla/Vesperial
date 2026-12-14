@@ -341,7 +341,7 @@ function S.draw(app)
             local sel = (o.language or "en") == l[1]
             local bx = CX + (i - 1) * 216
             T.choice(app, "olang_" .. l[1], "", bx, y + 7, 204, 40, function()
-                o.language = l[1]; Lang.set(l[1]); app:save(); app:play("confirm")
+                o.language = l[1]; o.languageChosen = true; Lang.set(l[1]); app:save(); app:play("confirm")
             end, {selected = sel, content=function()
                 -- el nombre de cada idioma se escribe en su propio idioma (sin traducir)
                 local prev = Lang.lang; Lang.lang = "es"

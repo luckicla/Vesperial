@@ -43,6 +43,49 @@ function build(lang)
     index[lang], outputs[lang], cache[lang] = idx, outs, {}
 end
 
+-- Idioma del sistema: "es" si el ordenador o el móvil está en español (cualquier variante), si no "en".
+-- Mira, por orden: love.system.getPreferredLocales (LÖVE 12), el idioma de Windows (por ffi), las variables LANG/LC_*
+-- (Linux, Mac) y la configuración regional de C. Todo con pcall: si algo falla, sigue con lo siguiente.
+local function isEs(code) return type(code) == "string" and code:lower():match("^%s*es") ~= nil or (type(code) == "string" and code:lower():match("^spanish") ~= nil) end
+function L.system()
+    if L._sys then return L._sys end
+    local found
+    pcall(function()
+        if love and love.system and love.system.getPreferredLocales then
+            local ls = love.system.getPreferredLocales()
+            if ls and ls[1] then found = ls[1] end
+        end
+    end)
+    if not found then pcall(function()
+        if love and love.system and love.system.getOS and love.system.getOS() == "Windows" then
+            local ffi = require("ffi")
+            ffi.cdef("unsigned short GetUserDefaultUILanguage(void);")
+            local id = ffi.C.GetUserDefaultUILanguage()
+            -- idioma principal = 10 bits bajos; 0x0A es español
+            found = (require("bit").band(id, 0x3FF) == 0x0A) and "es" or "en"
+        end
+    end) end
+    if not found then
+        for _, v in ipairs({"LC_ALL", "LC_MESSAGES", "LANGUAGE", "LANG"}) do
+            local e = os.getenv(v)
+            if e and e ~= "" and e ~= "C" and e ~= "POSIX" then found = e; break end
+        end
+    end
+    if not found then pcall(function()
+        local old = os.setlocale()
+        local cur = os.setlocale("")
+        os.setlocale(old)   -- (se deja como estaba: cambiarla afecta a cómo se escriben los números)
+        if cur and cur ~= "C" and cur ~= "POSIX" then found = cur end
+    end) end
+    L._sys = isEs(found) and "es" or "en"
+    return L._sys
+end
+-- El idioma que toca: el que eligió el jugador en Opciones o, si nunca lo ha elegido, el del sistema.
+function L.resolve(opts)
+    if opts and opts.languageChosen and (opts.language == "es" or opts.language == "en") then return opts.language end
+    return L.system()
+end
+
 function L.set(lang)
     L.lang = (lang == "es") and "es" or "en"
     if L.lang ~= "es" and not index[L.lang] then build(L.lang) end
