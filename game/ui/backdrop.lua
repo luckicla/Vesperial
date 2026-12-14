@@ -275,7 +275,8 @@ function B.draw(app, mode, dim)
         local gR = groove.R or 0
         local gE, gB, gP = groove.e * gR, groove.b * gR, groove.pump * gR
         -- giro: muy lento para no marear (un pelín más con los graves)
-        spinT = (spinT + dt * m * cur.spin * (1 + .3 * gB + 1.5 * gP) * (1 + 1.2 * cur.order)) % (math.pi * 2 * 64)
+        -- (en batalla gira un poco más rápido: x1.6)
+        spinT = (spinT + dt * m * cur.spin * (1 + .3 * gB + 1.5 * gP) * (1 + 1.2 * cur.order) * (key == "combat" and 1.6 or 1)) % (math.pi * 2 * 64)
         -- la tinta avanza más deprisa con cada nota o golpe agudo: se mueve con la música
         local gO = (groove.o or 0) * gR
         local speed = (pal.speed or (.1 + .06 * cur.order)) * (1 + .3 * gE + .8 * gO + .3 * groove.hit)
@@ -309,7 +310,7 @@ function B.draw(app, mode, dim)
                 uZoom = 1 - (battle and .028 or .035) * pumpK,          -- palpita con el bombo (se acerca un poco)
                 uSigil = 0, uStars = 0, uCenter = .06 + .10 * pumpK, uSwirl = cur.swirl,
                 uPulse = motion and pulseK * .5 or 0, uPulseR = math.min(1.5, (RT - math.max(pulseAt, groove.pulseAt or -9)) * .6),
-                uCrt = .6, uFocus = {.5, .5}}
+                uCrt = 0, uFocus = {.5, .5}}   -- (sin el efecto de tele antigua: líneas, viñeta y curvatura)
             G.setShader(origShader)
             for k2, v in pairs(op) do pcall(origShader.send, origShader, k2, v) end
             G.setColor(1, 1, 1, 1)
