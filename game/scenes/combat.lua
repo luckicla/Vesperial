@@ -1561,27 +1561,31 @@ local function drawHero(side)
         if fl > 0 then T.color({1,.3,.25}, fl * .5); g.rectangle("fill", ix, iy, is, is) end
     end
     if s.shield > 0 then
-        -- escudo: marco azul pixelado que late alrededor del retrato
+        -- escudo: marco azul pixelado que late alrededor del retrato, al ritmo de la música (golpe a golpe)
+        local okB, Bk = pcall(require, "ui.backdrop")
+        local sp = (okB and Bk.beat and Bk.beat() or 0)
+        sp = math.max(0, math.min(1, sp))
+        local sA = .38 + .5 * sp
         if side == "e" then
-            T.color(T.blue, .45 + .15 * math.sin(app.t * 3))
+            T.color(T.blue, sA)
             V.pixelRingTh(math.floor(h.x / 3 + .5) * 3, math.floor(h.y / 3 + .5) * 3, h.r + 18, 4, 3)
         end
         -- con marco de perfil cosmético el escudo es un halo azul detrás (el anillo cuadrado chocaba con el marco)
         local framed = (side == "e" and foeFrame) or (side ~= "e" and V.cosImage("frame", nil))
         if framed then
-            V.pixelRing(h.x, h.y, h.r + 12, T.blue, .6, 3)
+            V.pixelRing(h.x, h.y, h.r + 12, T.blue, .4 + .45 * sp, 3)
         else
             local P, half = 3, h.r + 15
             local x0, y0 = math.floor((h.x - half) / P) * P, math.floor((h.y - half) / P) * P
             local sz = math.floor(half * 2 / P) * P
-            T.color(T.blue, side == "e" and 0 or (.45 + .15 * math.sin(app.t * 3)))
+            T.color(T.blue, side == "e" and 0 or sA)
             g.rectangle("fill", x0 + 2 * P, y0, sz - 4 * P, P); g.rectangle("fill", x0 + 2 * P, y0 + sz - P, sz - 4 * P, P)
             g.rectangle("fill", x0, y0 + 2 * P, P, sz - 4 * P); g.rectangle("fill", x0 + sz - P, y0 + 2 * P, P, sz - 4 * P)
         end
         -- el jefe lleva el marco pintado (corona, velas, paño): la chapa del escudo va fuera del aro, abajo a la derecha
         local bossH = side == "e" and not foeFrame and run and run.fightKind == "boss"
         local sbx, sby = h.x + h.r * (bossH and 1.3 or .8), h.y + h.r * (bossH and 1.0 or .75)
-        T.icon("shield", sbx, sby, 16, {.25,.5,.85})
+        T.icon("shield", sbx, sby, 16 * (1 + .14 * sp), {.25,.5,.85})
         T.shadowText(tostring(s.shield), sbx - 16, sby - 11, "bold", 18, {1,1,1}, 32, "center")
     end
     g.pop()

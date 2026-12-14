@@ -503,7 +503,8 @@ local killer
 function F.isEnamored(f, side, lane)
     if not side.lanes[lane] then return false end
     local j = other(f, side).lanes[lane]
-    return j ~= nil and j.kw.seduce == true
+    -- (si quien enamora está Aturdida, el hechizo se suspende hasta que se le pase: la enamorada puede atacar mientras)
+    return j ~= nil and j.kw.seduce == true and not j.stun
 end
 -- Pone u.enamored al día en las dos mesas y avisa a la interfaz: seduce / enamored_end {side=bando del Jester, lane, to=bando de la
 -- criatura enamorada}.
@@ -812,6 +813,7 @@ triggerRaw = function(f, side, lane, t, unit)
         for l = 1, F.LANES do
             if foe.lanes[l] then foe.lanes[l].stun = true; E.emit("stun", {side=foe.key, lane=l}) end
         end
+        F.refreshSeduce(f)
     elseif kind == "buff_random_ally" then
         local opts = {}
         for l = 1, F.LANES do if l ~= lane and side.lanes[l] then opts[#opts+1] = l end end
@@ -834,7 +836,7 @@ triggerRaw = function(f, side, lane, t, unit)
             damageUnit(f, foe, l, n)
         end
     elseif kind == "stun_front" then
-        if lane and foe.lanes[lane] then foe.lanes[lane].stun = true; E.emit("stun", {side=foe.key, lane=lane}) end
+        if lane and foe.lanes[lane] then foe.lanes[lane].stun = true; E.emit("stun", {side=foe.key, lane=lane}); F.refreshSeduce(f) end
     elseif kind == "tsunami" then
         -- Dama de la Gran Ola: devuelve a la mano todas las criaturas enemigas; n de escudo por cada una
         E.emit("wave", {side=foe.key, suit=2}); E.wait(.3)
@@ -1224,7 +1226,7 @@ end
 
 local function stunUnit(f, side, lane)
     local u = side.lanes[lane]
-    if u then u.stun = true; E.emit("stun", {side=side.key, lane=lane}) end
+    if u then u.stun = true; E.emit("stun", {side=side.key, lane=lane}); refreshSeduce(f) end
 end
 
 -- Efectos de criatura y artefacto (al entrar, al morir, cada turno, combo, al desvelarse) de la Casa de Eclipse.
@@ -1886,6 +1888,7 @@ spellRaw = function(f, side, inst, target)
             E.emit("bolt", {from={hand=side.key}, to={side=target.side, lane=target.lane}, suit=c.suit}); E.wait(.3)
             u.stun = true
             E.emit("stun", {side=target.side, lane=target.lane})
+            refreshSeduce(f)
         end
         F.draw(f, side)
     elseif e == "offering" then
@@ -2638,6 +2641,7 @@ function attack(f, side, lane)
     if u.stun then
         u.stun = false
         E.emit("stun_end", {side=side.key, lane=lane})
+        refreshSeduce(f)   -- se le pasa el Aturdimiento: vuelve a enamorar
         return
     end
     if u.sick and not F.has(f, side, u, "haste") then return end

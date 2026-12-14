@@ -68,7 +68,7 @@ C.terms.overflow = {name="Mano llena", text="Activo con 8 o más cartas en la ma
 C.terms.scarce = {name="Mano vacía", text="Activo con 4 o menos cartas en la mano."}
 C.terms.handmax = {name="Mano máxima", text="Bajo tu mano ves cuántas cartas llevas y cuántas caben (p. ej. 7/12). Hay cartas que suben ese máximo (+1, +2 o x2). No hay tope y los x2 se acumulan."}
 C.terms.onkill = {name="Al matar", text="Se activa cuando esta criatura mata a otra (atacando, defendiendo o con su efecto), no con tus hechizos."}
-C.terms.enamored = {name="Enamorada", text="Mientras tenga delante a quien la sedujo (Milo, Tsukiko): no ataca, no activa sus efectos de cada turno ni da bonus a otras. Sus efectos al entrar y al morir sí funcionan."}
+C.terms.enamored = {name="Enamorada", text="Mientras tenga delante a quien la sedujo (Milo, Tsukiko): no ataca, no activa sus efectos de cada turno ni da bonus a otras. Sus efectos al entrar y al morir sí funcionan. Si quien la sedujo está Aturdida, se libera hasta que se le pase."}
 C.terms.poisoned = {name="Envenenada", text="Pierde 1 de vida al empezar cada turno de su dueño, hasta morir. No se cura: sigue aunque deje de estar Enamorada o la que la envenenó muera."}
 for _, k in ipairs({"colossus","formation","bet","stake","overflow","scarce","handmax","onkill","enamored","poisoned"}) do C.termOrder[#C.termOrder+1] = k end
 
