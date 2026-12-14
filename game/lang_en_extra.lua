@@ -208,4 +208,5 @@ return {
     ["¡Impresión!"] = "Print!",
     ["%d + %d = %d de maná"] = "%d + %d = %d mana",
     ["%d de maná"] = "%d mana",
+    ["Inmune a las Espinas"] = "Immune to Thorns",
 }

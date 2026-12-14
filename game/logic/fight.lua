@@ -2707,7 +2707,7 @@ function attack(f, side, lane)
         end
         -- (Sketch, también cuando está copiando a alguien, es inmune a las Espinas: con su 1 de vida moría siempre)
         if thorns and side.lanes[lane] == u and F.isSketch(u) then
-            E.emit("shield", {side=side.key, lane=lane})
+            E.emit("tag", {side=side.key, lane=lane, text="Inmune a las Espinas"})
             thorns = false
         end
         if thorns and side.lanes[lane] == u then

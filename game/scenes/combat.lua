@@ -478,7 +478,7 @@ local function onEvent(kind, d)
         X.burst(fx, h.x, h.y, T.green, 18, 150, .8, 5)
         X.stars(fx, h.x, h.y, {.55, 1, .6}, 8, 60)
         app:play("heal")
-    elseif kind == "shield" then
+    elseif kind == "shield" and d.n then   -- (escudo del héroe: sin cantidad no hay nada que pintar)
         local h = HERO[d.side]
         X.float(fx, h.x, h.y - 20, "+" .. d.n .. " escudo", T.blue, 26, {font="ui"})
         X.ring(fx, h.x, h.y, h.r + 30, T.blue, .6)
